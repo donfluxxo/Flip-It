@@ -1,0 +1,102 @@
+[gd_scene format=3 uid="uid://c4k8ij7vbiew6"]
+
+[ext_resource type="Script" uid="uid://btcvv580vdohw" path="res://scripts/sandbox.gd" id="1_sandbox"]
+[ext_resource type="PackedScene" path="res://scenes/bottle.tscn" id="2_bottle"]
+[ext_resource type="Script" uid="uid://pf2b7ahopt45" path="res://scripts/grab_controller.gd" id="3_pointer"]
+
+[sub_resource type="WorldBoundaryShape2D" id="Shape_floor"]
+
+[sub_resource type="StyleBoxFlat" id="Style_active"]
+bg_color = Color(0.235, 0.369, 0.4, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="StyleBoxFlat" id="Style_button"]
+bg_color = Color(0.322, 0.294, 0.263, 1)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="Theme" id="Theme_hud"]
+default_font_size = 18
+Button/colors/font_color = Color(1, 0.99, 0.96, 1)
+Button/styles/hover = SubResource("Style_active")
+Button/styles/hover_pressed = SubResource("Style_active")
+Button/styles/normal = SubResource("Style_button")
+Button/styles/pressed = SubResource("Style_active")
+Label/colors/font_color = Color(0.322, 0.294, 0.263, 1)
+
+[node name="Sandbox" type="Node2D" unique_id=793554148]
+script = ExtResource("1_sandbox")
+
+[node name="Floor" type="StaticBody2D" parent="." unique_id=1088282905]
+position = Vector2(0, 802)
+
+[node name="Surface" type="CollisionShape2D" parent="Floor" unique_id=257660874]
+shape = SubResource("Shape_floor")
+
+[node name="Bottle" parent="." unique_id=66486686 instance=ExtResource("2_bottle")]
+position = Vector2(260, 743)
+
+[node name="GrabController" type="Node" parent="." unique_id=1680741485]
+script = ExtResource("3_pointer")
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1412756873]
+
+[node name="Controls" type="Control" parent="HUD" unique_id=140289982]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = SubResource("Theme_hud")
+
+[node name="Readout" type="Label" parent="HUD/Controls" unique_id=854769182]
+visible = false
+layout_mode = 0
+offset_left = 22.0
+offset_top = 18.0
+
+[node name="Footer" type="VBoxContainer" parent="HUD/Controls" unique_id=807094023]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_top = -126.0
+offset_right = -22.0
+offset_bottom = -26.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Hint" type="Label" parent="HUD/Controls/Footer" unique_id=989646580]
+layout_mode = 2
+text = "Flasche greifen, schwingen und loslassen."
+horizontal_alignment = 1
+
+[node name="Actions" type="HBoxContainer" parent="HUD/Controls/Footer" unique_id=524366745]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Reset" type="Button" parent="HUD/Controls/Footer/Actions" unique_id=489949584]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Zurücksetzen"
+
+[node name="Coupling" type="Button" parent="HUD/Controls/Footer/Actions" unique_id=967777129]
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+button_pressed = true
+text = "Kopplung an"
+
+[node name="Debug" type="Button" parent="HUD/Controls/Footer/Actions" unique_id=1635870946]
+layout_mode = 2
+size_flags_horizontal = 3
+toggle_mode = true
+text = "Messwerte"
