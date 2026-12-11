@@ -49,3 +49,10 @@
 - Verworfen nach Messung: Wasser-Auflösung je Modus (15/22/27 Partikel, trägeres Wasser). Die Streuung gleicher Würfe blieb gleich, und das Erfolgsfenster staffelte sich nicht sauber. Ebenfalls verworfen: tieferer Schwerpunkt und null Abprall, weil das Erfolgsfenster am Boden dadurch kleiner wurde. Neues Werkzeug `tests/spread_check.gd`.
 - Tests: 59 von 59 bestanden. Touch mit dem Daumen testet donfluxxo.
 
+
+## 2026-12-11 · Claude Code · Claude-Variante: Web-Export fürs Handy
+
+- donfluxxo wollte einen Web-Export und eine Anleitung zum Testen auf dem Handy.
+- Neu: Preset „Web“ ohne Threads (`game_v-claude/export_presets.cfg`), `build/` ist ignoriert. HUD-Knöpfe ohne Sonderzeichen, weil die Web-Schrift ☰ ◀ ↺ ▶ nicht kennt. Anleitung auf der [Variantenseite](CLAUDE_VARIANTE.md#web-export-und-handy-test).
+- Ein Claude-Artifact als Link ging nicht, weil `.pck`-Dateien dort nicht ausgeliefert werden. GitHub Pages ist für das private Repo nicht aktiv. Das Zip liegt deshalb in den Projektdateien, zum Hochladen auf itch.io oder Netlify Drop.
+- Geprüft: 59 von 59 Tests, Build lädt in Chromium mit Handy-Emulation, Touch-Wurf funktioniert. Echtes Handy ungetestet.

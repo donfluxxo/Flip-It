@@ -5,7 +5,7 @@ Ideen von donfluxxo aus dem Spieltest der [Claude-Variante](../internal/CLAUDE_V
 ## Umgesetzt (in `game_v-claude/`)
 
 - **Highscores:** Rekord pro Level und Schwierigkeit (bester Einzelwurf in Aura, meiste Flips, Anzahl Siege und Deckel). Gespeichert in `user://`.
-- **Titel und Menü:** Titelbildschirm mit fliegender Flasche, Spielen/Weiter, Levelwahl mit Rekorden, Schwierigkeit, Rekorde löschen (zweimal tippen). Das ☰ im HUD öffnet das Menü.
+- **Titel und Menü:** Titelbildschirm mit fliegender Flasche, Spielen/Weiter, Levelwahl mit Rekorden, Schwierigkeit, Rekorde löschen (zweimal tippen). Der Knopf „Menü“ im HUD öffnet das Menü.
 - **Modi Leicht/Normal/Schwer/Rogue:** ändern Wertung, Griff (Raster oder frei) und eine griffige Sohle beim Aufsetzen. Rogue ist das wilde Original. Details auf der Variantenseite.
 - **Griff-Raster:** ca. 50 feste Griffpunkte (umgesetzt: 45), der Klick rastet auf den nächsten ein.
 - **Wasser-Auflösung je Schwierigkeit:** ausprobiert und gemessen, brachte keine bessere Reproduzierbarkeit. Verworfen, die Messung steht auf der Variantenseite.
@@ -21,4 +21,4 @@ Ideen von donfluxxo aus dem Spieltest der [Claude-Variante](../internal/CLAUDE_V
 
 - **Zuschauer-Modus (Arbeitstitel):** Der Computer wirft immer denselben Wurf, der Spieler stellt vorher nur den Wasserstand ein (Schieberegler 5–60 %), damit der Wurf steht. Technisch machbar, weil Würfe schon skriptbar sind (`tests/throw_lab.gd`). Offen ist die Reproduzierbarkeit: Die Physik ist nicht bitgenau deterministisch, ein Wurf kann bei gleichem Füllstand leicht anders ausgehen. Lösung wäre ein Wurf mit großem Erfolgsfenster oder eine Bewertung über mehrere Würfe.
 - Weitere Modi besprechen wir, wenn donfluxxo Ideen hat (zum Beispiel Zeitangriff, Serie ohne Fehlwurf, tägliche Herausforderung).
-- Haptik auf dem Handy, Export-Presets für Android/iOS/Web.
+- Haptik auf dem Handy, Export-Presets für Android/iOS (Web ist umgesetzt).

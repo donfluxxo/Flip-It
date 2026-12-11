@@ -71,10 +71,10 @@ func _ready() -> void:
 	bar.add_theme_constant_override("separation", 10)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bar)
-	bar.add_child(_button("☰", menu_pressed.emit))
-	bar.add_child(_button("◀", prev_pressed.emit))
-	bar.add_child(_button("↺ Neu", reset_pressed.emit))
-	next_button = _button("▶", next_pressed.emit)
+	bar.add_child(_button("Menü", menu_pressed.emit))
+	bar.add_child(_button("<", prev_pressed.emit))
+	bar.add_child(_button("Neu", reset_pressed.emit))
+	next_button = _button(">", next_pressed.emit)
 	bar.add_child(next_button)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL

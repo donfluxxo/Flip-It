@@ -330,7 +330,7 @@ func _on_result() -> void:
 		_:
 			fx.kick(3.0 + 1.0 * flips)
 	aura += last_flavor.aura
-	var hint := "Tippe ↺ oder ▶" if judge.state != LandingJudge.State.FAIL else judge.reason
+	var hint := "Tippe Neu oder >" if judge.state != LandingJudge.State.FAIL else judge.reason
 	hud.show_result(last_flavor.title, last_flavor.line + "\n" + hint, judge.state)
 	hud.set_stats(attempts, wins, megas, aura)
 

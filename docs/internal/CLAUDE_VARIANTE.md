@@ -9,7 +9,7 @@ Ein unabhängiger erster Aufschlag von Claude Code, wie sich die Vision umsetzen
 In Godot 4.8 im Projektmanager **Importieren** wählen und `game_v-claude/project.godot` öffnen, dann **F5**. Es ist ein eigenes Projekt mit eigenen Einstellungen (540 × 960, Hochformat, 120 Physikticks).
 
 - Flasche mit Maus oder Finger irgendwo greifen, schwingen, loslassen.
-- **◀ / ▶** wechselt das Level, **↺ Neu** setzt zurück. Nach einem Fail geht es nach 1,4 s automatisch weiter.
+- **< / >** wechselt das Level, **Neu** setzt zurück. Nach einem Fail geht es nach 1,4 s automatisch weiter.
 - **?** blendet Messwerte, Griffpunkt, Schwerpunkt und Wasserpartikel ein und zeigt den Schalter **Wasser: an/aus** für den A/B-Vergleich.
 
 ## Umfang
@@ -20,7 +20,7 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 | --- | --- |
 | Griff | Weicher Positions-Constraint, Maus und Touch, zweiter Finger und Touch-Abbruch abgefangen. Der Griff rastet auf das nächste von 45 Rasterpunkten über Flasche und Deckel ein (13 px Abstand, beim Halten sichtbar). Im Modus Rogue greift man frei an jedem Pixel |
 | Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter. Gezeichnet als geglättete Fläche über den Partikeln |
-| Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Modus Leicht/Normal/Schwer/Rogue, Rekorde löschen. ☰ im HUD öffnet es |
+| Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Modus Leicht/Normal/Schwer/Rogue, Rekorde löschen. „Menü“ im HUD öffnet es |
 | Rekorde | Pro Level und Schwierigkeit: bester Einzelwurf in Aura, meiste Flips, Siege und Deckel. Gespeichert in `user://flip_it_claude.cfg`. „NEUER REKORD!“ beim Brechen |
 | Wertung | READY → HELD → FLYING → WIN / MEGA WIN / FAIL mit Grund („Umgefallen“, „Daneben“, „Zu wenig Drehung“, „Aus dem Bild“, „Zu lange unterwegs“) |
 | Level | 1 Boden · 2 Tisch · 3 Hocker · 4 Wippe · 5 Tisch mit 15 % Wasser |
@@ -29,7 +29,7 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 | Flip-Bonus | Jede volle Umdrehung im Flug blendet „+1 FLIP!“, „+2 DOPPEL!“, „+3 TRIPLE!“ … ein, jedes Mal größer, röter und schiefer. Dazu wackelt und zoomt die Kamera kurz, steigend mit der Zahl. Landet der Wurf, gibt es ab zwei Flips Bonus-Aura (2 → +400, 3 → +1200, 4 → +2400) |
 | Look | Papierfarbe, krumme Doodle-Konturen, Palette aus der Farbskizze |
 
-Nicht drin: Sound, Haptik, Export-Presets. Alle Level sind frei wählbar. Weitere Ideen und ihre Einordnung stehen im [Ideen-Backlog](../design/IDEEN.md).
+Nicht drin: Sound, Haptik, Export-Presets für Android/iOS (Web gibt es, siehe unten). Alle Level sind frei wählbar. Weitere Ideen und ihre Einordnung stehen im [Ideen-Backlog](../design/IDEEN.md).
 
 ## Technischer Ansatz und Unterschiede zu `game/`
 
@@ -105,12 +105,24 @@ Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **59 von 59 bestanden** (
 
 **Nicht getestet:** Bedienung im Desktop-Editor, echtes Touch-Gerät, Bildrate auf dem Handy, subjektives Wurfgefühl. Die Lösbarkeitstests setzen Abwurfzustände direkt. Wie leicht ein Mensch sie mit der Hand trifft, zeigt erst der Spieltest.
 
+## Web-Export und Handy-Test
+
+- Preset „Web“ in `game_v-claude/export_presets.cfg`: ohne Thread-Unterstützung, damit kein SharedArrayBuffer und keine COOP/COEP-Header nötig sind. Läuft damit auf jedem normalen Webspace und auf itch.io. Tests und `build/` sind vom Export ausgeschlossen.
+- Bauen (Export-Vorlagen 4.8 installiert, im Editor über *Editor → Export-Vorlagen verwalten*):
+  `godot --headless --path game_v-claude --export-release "Web" build/web/index.html` (Ordner `build/web` muss existieren). Ergebnis ist rund 32 MB, gezippt rund 10 MB, fast alles die Engine (`index.wasm`).
+- Auf dem Handy testen, drei Wege:
+  1. **itch.io (dauerhafter Link):** Projekt anlegen, Typ *HTML*, Zip hochladen, „This file will be played in the browser“ anhaken, *Mobile friendly* an, Ausrichtung Hochformat, SharedArrayBuffer aus lassen. Sichtbarkeit *Draft* oder *Restricted* reicht zum Testen.
+  2. **Netlify Drop (schnell, ohne Konto):** entpackten Ordner auf app.netlify.com/drop ziehen, Link aufs Handy schicken. Ohne Konto verfällt der Link nach etwa einer Stunde.
+  3. **Lokal im WLAN:** im entpackten Ordner `python -m http.server 8000`, am Handy `http://<IP des PCs>:8000` öffnen. Die Datei direkt öffnen (`file://`) geht nicht.
+- Auf dem Web fehlen die Symbole ☰ ◀ ↺ ▶ in der Standardschrift. Die Knöpfe heißen deshalb jetzt „Menü“, „<“, „Neu“, „>“.
+- Geprüft in Chromium mit Pixel-7-Emulation: lädt ohne Fehler, Menü per Tippen, Wurf per Touch-Wischen. Ein echtes Handy (Daumen, Bildrate, Safari auf iOS) ist ungetestet.
+
 ## Offene Punkte
 
 - Der Wassereffekt auf die Drehung ist mit etwa 10 % in 0,5 s eher schwach. Größter Hebel: Wassermasse und Wandreibung.
 - Mega Win war in der Zufallssuche ähnlich häufig wie ein normaler Sieg. Vielleicht sollte die Deckellandung strenger sein.
 - Landungen auf Hocker und Wippe sind eng. Ob das Herausforderung oder Frust ist, entscheidet der Spieltest.
-- Kein Sound, keine Export-Presets (siehe [Ideen-Backlog](../design/IDEEN.md)).
+- Kein Sound, keine Android/iOS-Presets (siehe [Ideen-Backlog](../design/IDEEN.md)).
 
 ## Zum Vergleich mit `game/`
 
