@@ -42,3 +42,10 @@
 - Neue Dateien: `scripts/menu.gd`, `scripts/save_data.gd`. Die Tests schreiben in eine eigene Speicherdatei und starten ohne Menü.
 - Tests: 56 von 56 bestanden (Godot 4.8 headless), dazu gerenderte Screenshots unter xvfb geprüft. Performance der Wasserfläche auf dem Handy ist ungemessen.
 
+## 2026-12-11 · Claude Code · Claude-Variante: Modi, Griff-Raster, Rogue, etwas leichter
+
+- donfluxxo wollte es etwas leichter, aber nicht so, dass es immer klappt. Zusätzlich soll die Schwierigkeit mehr als nur die Wertung ändern, der Griff auf ein grobes Raster (~50 Punkte) einrasten und das bisherige Verhalten als Modus „Rogue“ bleiben.
+- Umgesetzt: eine griffige Sohle (Drehdämpfung nur bei Kontakt, keine Aufrichthilfe), Toleranz Normal 15°, ein Raster mit 45 Griffpunkten und vier Modi mit gestaffelter Sohle, Raster und Wertung. Rogue entspricht dem ersten Stand. Tabelle und Messwerte: [Variantenseite](CLAUDE_VARIANTE.md).
+- Verworfen nach Messung: Wasser-Auflösung je Modus (15/22/27 Partikel, trägeres Wasser). Die Streuung gleicher Würfe blieb gleich, und das Erfolgsfenster staffelte sich nicht sauber. Ebenfalls verworfen: tieferer Schwerpunkt und null Abprall, weil das Erfolgsfenster am Boden dadurch kleiner wurde. Neues Werkzeug `tests/spread_check.gd`.
+- Tests: 59 von 59 bestanden. Touch mit dem Daumen testet donfluxxo.
+

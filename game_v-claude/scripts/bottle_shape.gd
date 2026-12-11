@@ -59,3 +59,43 @@ static func hit(local_point: Vector2, tolerance: float) -> bool:
 		if Geometry2D.get_closest_point_to_segment(local_point, a, b).distance_to(local_point) <= tolerance:
 			return true
 	return false
+
+
+## Griffpunkte: grobes Raster über Flasche und Deckel. Ein Griff rastet auf den nächsten Punkt ein,
+## damit derselbe Griff wiederholbar ist (Spieltest-Wunsch, ~50 Punkte). Abstand in px.
+const GRAB_SPACING := 13.0
+static var _grab_points := PackedVector2Array()
+
+
+static func grab_points() -> PackedVector2Array:
+	if not _grab_points.is_empty():
+		return _grab_points
+	var y := 85.0 - GRAB_SPACING * 0.5
+	while y > -86.0:
+		var x := -28.0 + GRAB_SPACING * 0.5
+		while x < 28.0:
+			var p := Vector2(x, y)
+			if Geometry2D.is_point_in_polygon(p, SILHOUETTE) or CAP_RECT.has_point(p):
+				_grab_points.append(p)
+			x += GRAB_SPACING
+		# Hals und Deckel sind schmal: dort mindestens einen Punkt in der Mitte.
+		if y < -55.0 and not _grab_points.has(Vector2(0, y)):
+			var has_row := false
+			for q in _grab_points:
+				if is_equal_approx(q.y, y):
+					has_row = true
+			if not has_row:
+				_grab_points.append(Vector2(0, y))
+		y -= GRAB_SPACING
+	return _grab_points
+
+
+static func nearest_grab_point(local_point: Vector2) -> Vector2:
+	var best := Vector2.ZERO
+	var best_d := INF
+	for p in grab_points():
+		var d := p.distance_squared_to(local_point)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best

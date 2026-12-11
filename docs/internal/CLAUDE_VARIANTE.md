@@ -18,9 +18,9 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 
 | Bereich | Stand |
 | --- | --- |
-| Griff | Weicher Positions-Constraint am exakten Griffpunkt, Maus und Touch, zweiter Finger und Touch-Abbruch abgefangen |
+| Griff | Weicher Positions-Constraint, Maus und Touch, zweiter Finger und Touch-Abbruch abgefangen. Der Griff rastet auf das nächste von 45 Rasterpunkten über Flasche und Deckel ein (13 px Abstand, beim Halten sichtbar). Im Modus Rogue greift man frei an jedem Pixel |
 | Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter. Gezeichnet als geglättete Fläche über den Partikeln |
-| Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Schwierigkeit Leicht/Normal/Schwer, Rekorde löschen. ☰ im HUD öffnet es |
+| Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Modus Leicht/Normal/Schwer/Rogue, Rekorde löschen. ☰ im HUD öffnet es |
 | Rekorde | Pro Level und Schwierigkeit: bester Einzelwurf in Aura, meiste Flips, Siege und Deckel. Gespeichert in `user://flip_it_claude.cfg`. „NEUER REKORD!“ beim Brechen |
 | Wertung | READY → HELD → FLYING → WIN / MEGA WIN / FAIL mit Grund („Umgefallen“, „Daneben“, „Zu wenig Drehung“, „Aus dem Bild“, „Zu lange unterwegs“) |
 | Level | 1 Boden · 2 Tisch · 3 Hocker · 4 Wippe · 5 Tisch mit 15 % Wasser |
@@ -58,7 +58,17 @@ Alles hier sind Startwerte ohne Spieltest:
 - **Wippe:** Das Gelenklimit von `PinJoint2D` griff im Test nicht. Deshalb begrenzen zwei Anschläge die Neigung auf etwa 12°. Ein Gegengewicht 30 px unter dem Drehpunkt lässt das Brett wackeln und sich wieder aufrichten. Ohne Gegengewicht kippte es mit jeder Flasche sofort zum Anschlag.
 - **Weniger Schwung** (Feedback nach dem ersten Anspielen): Der Griff übernimmt höchstens 750 px/s Zeigertempo und glättet es stärker (Faktor 0,25 pro Tick). Er ist etwas weicher (2,6 Hz, Dämpfung 0,7), und das Kraftlimit liegt bei 5000 statt 14000. Ein kurzer harter Wischer gibt jetzt etwa 600 px/s mit, egal ob der Finger mit 600 oder 3000 px/s wischt. Herausfliegen bleibt möglich. Banden habe ich auf donfluxxos Wunsch wieder entfernt. Die Siegquote der Zufallswürfe liegt wie vorher bei etwa 1 %, Landungen sind also nicht leichter geworden.
 - **Sprüche und Aura-Werte** in `scripts/flavor.gd`, Slang-Stand Ende 2026. Sie sind reine Texte und leicht austauschbar.
-- **Schwierigkeit** ändert nur die Wertung: Kipptoleranz 18°/12°/7°, Ruhezeit 0,5/0,7/0,9 s, Mindestflug 0,1/0,15/0,3 s, Aura-Faktor ×0,5/×1/×1,5.
+- **Modi** ändern Wertung und Physik:
+
+  | Modus | Griff | Sohle (Drehdämpfung bei Kontakt) | Kipptoleranz | Ruhezeit | Mindestflug | Aura |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Leicht | Raster | 12 | 20° | 0,45 s | 0,1 s | ×0,5 |
+  | Normal | Raster | 6 | 15° | 0,6 s | 0,15 s | ×1 |
+  | Schwer | Raster | 2 | 9° | 0,8 s | 0,3 s | ×1,5 |
+  | Rogue | frei | 0 | 12° | 0,7 s | 0,15 s | ×2 |
+
+  Rogue entspricht dem Stand vom ersten Anspielen. Die „Sohle“ dämpft die Drehung nur, solange die Flasche etwas berührt und nicht gehalten wird. Sie richtet nichts auf. Auf Normal wurde das Erfolgsfenster am Tisch damit um etwa 60 % größer, am Boden blieb es gleich.
+- **Wasser-Auflösung gemessen, nicht übernommen:** donfluxxos Idee war, über Partikelzahl oder Wasserverhalten reproduzierbarer zu werden. Mit `tests/spread_check.gd` (gleicher Wurf 16-mal, Start ±3 px, Tempo ±2 %) lag die Streuung des Drehtempos 0,4 s nach dem Loslassen bei 15, 22 und 27 Partikeln und mit trägerem Wasser gleich (etwa ±0,2 rad/s). Das Erfolgsfenster staffelte sich dabei nicht sauber. Die Streuung kommt vor allem aus der Hand, deshalb helfen Raster und Zeigerglättung mehr. Das Wasser ist in allen Modi gleich, die Felder dafür bleiben zum Ausprobieren.
 - **Wasserfläche:** Kreise um die Partikel werden vereinigt, geglättet und auf den Innenraum zugeschnitten. Das kostet etwa 1 ms pro Bild am Desktop. Auf dem Handy noch nicht gemessen.
 - **Timeout** 7 s, Level werden bei jedem Versuch neu aufgebaut (Wippe startet waagerecht).
 - Godots Standard-Dämpfung ist im Projekt auf 0 gesetzt. Mit dem Standardwert 1,0 verlor schon die trockene Flasche im Flug in 0,6 s fast die Hälfte ihrer Drehung.
@@ -71,7 +81,7 @@ Im Ordner `game_v-claude` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu G
 & $godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
 ```
 
-Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **56 von 56 bestanden** (Stand mit Menü, Rekorden und Wasserfläche), ohne Fehler- oder Warnmeldungen:
+Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **59 von 59 bestanden** (Stand mit Modi, Griff-Raster und Rogue), ohne Fehler- oder Warnmeldungen:
 
 - Alle 5 Level: Flasche steht 3 s ruhig am Start (Versatz unter 0,3 px), Wasser liegt unten.
 - Freier Flug: Wasser verschiebt sich relativ zur Flasche um 1 px (keine Extra-Schwerkraft).
@@ -85,6 +95,7 @@ Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **56 von 56 bestanden** (
 - Rekorde: Speichern, Laden, nur Verbesserungen zählen, Schwierigkeiten getrennt.
 - Menü blockiert den Griff, Spielen lädt das gewählte Level, Schwer ist strenger als Leicht.
 - Wasserfläche: gezeichnete Fläche passt grob zur Füllmenge (2205 gegenüber 1881 px²).
+- Griff-Raster: 45 Punkte, zwei nahe Klicks greifen denselben Punkt, Rogue greift frei.
 - Jeder Fail-Grund hat Sprüche und einen Aura-Abzug, Serien werden kommentiert.
 - Echte Maus- und Touch-Events durch den Viewport: greifen, ziehen, loslassen, zweiter Finger, Touch-Abbruch, Klick daneben.
 - Wertung: Abstellen ohne Flip, Seitenlage, Aus dem Bild und Boden statt Tisch werden korrekt als Fail erkannt.

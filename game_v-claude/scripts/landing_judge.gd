@@ -4,21 +4,32 @@ extends RefCounted
 ## Kein Magnet, keine Aufrichthilfe: Der Judge schaut nur zu.
 
 enum State { READY, HELD, FLYING, WIN, MEGA_WIN, FAIL }
-enum Difficulty { EASY, NORMAL, HARD }
-const DIFFICULTY_KEYS := ["easy", "normal", "hard"]
-const DIFFICULTY_NAMES := ["Leicht", "Normal", "Schwer"]
-## Pro Schwierigkeit: Kipptoleranz, Ruhezeit, Mindestflug, Aura-Faktor. Startwerte, Annahme.
+enum Difficulty { EASY, NORMAL, HARD, ROGUE }
+const DIFFICULTY_KEYS := ["easy", "normal", "hard", "rogue"]
+const DIFFICULTY_NAMES := ["Leicht", "Normal", "Schwer", "Rogue"]
+## Pro Modus: Wertung (Kipptoleranz in Grad, Ruhezeit, Mindestflug, Aura-Faktor) und Physik
+## (Griff-Raster, Partikelabstand, Wandreibung des Wassers, griffige Sohle beim Aufsetzen).
+## Gemessen (tests/spread_check.gd): Weniger oder trägere Partikel machten Würfe nicht
+## reproduzierbarer, deshalb bleibt das Wasser in allen Modi gleich. Gestaffelt wird über Sohle,
+## Griff-Raster und Wertung. Die Felder bleiben, um später andere Wasser-Varianten zu probieren.
+## Rogue ist der Stand vom ersten Anspielen: frei greifen, 27 lebhafte Partikel, keine Sohle.
+## Alle Werte sind Startwerte (Annahme), gemessen mit tests/spread_check.gd.
 const DIFFICULTY_SETTINGS := [
-	{"tolerance": 18.0, "hold": 0.5, "airtime": 0.1, "aura": 0.5},
-	{"tolerance": 12.0, "hold": 0.7, "airtime": 0.15, "aura": 1.0},
-	{"tolerance": 7.0, "hold": 0.9, "airtime": 0.3, "aura": 1.5},
+	{"tolerance": 20.0, "hold": 0.45, "airtime": 0.1, "aura": 0.5,
+		"grid": true, "spacing": 9.0, "wall_friction": 0.12, "contact_damp": 12.0},
+	{"tolerance": 15.0, "hold": 0.6, "airtime": 0.15, "aura": 1.0,
+		"grid": true, "spacing": 9.0, "wall_friction": 0.12, "contact_damp": 6.0},
+	{"tolerance": 9.0, "hold": 0.8, "airtime": 0.3, "aura": 1.5,
+		"grid": true, "spacing": 9.0, "wall_friction": 0.12, "contact_damp": 2.0},
+	{"tolerance": 12.0, "hold": 0.7, "airtime": 0.15, "aura": 2.0,
+		"grid": false, "spacing": 9.0, "wall_friction": 0.12, "contact_damp": 0.0},
 ]
 
 ## Startwerte aus dem Briefing, leicht gelockert, weil schwappendes Wasser die Flasche minimal bewegt.
-var upright_tolerance_deg := 12.0
+var upright_tolerance_deg := 15.0
 var rest_linear := 20.0
 var rest_angular := 0.35
-var hold_time := 0.7
+var hold_time := 0.6
 ## Anti-Cheese: kurzer echter Flug und eine sichtbare Drehung, sonst wäre Abstellen ein Sieg.
 var min_airtime := 0.15
 var min_rotation_deg := 150.0

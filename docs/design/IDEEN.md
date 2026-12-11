@@ -6,7 +6,9 @@ Ideen von donfluxxo aus dem Spieltest der [Claude-Variante](../internal/CLAUDE_V
 
 - **Highscores:** Rekord pro Level und Schwierigkeit (bester Einzelwurf in Aura, meiste Flips, Anzahl Siege und Deckel). Gespeichert in `user://`.
 - **Titel und Menü:** Titelbildschirm mit fliegender Flasche, Spielen/Weiter, Levelwahl mit Rekorden, Schwierigkeit, Rekorde löschen (zweimal tippen). Das ☰ im HUD öffnet das Menü.
-- **Einstellbare Schwierigkeit:** Leicht, Normal, Schwer ändern nur die Wertung (Kipptoleranz 18°/12°/7°, Ruhezeit, Mindestflug) und den Aura-Faktor (×0,5/×1/×1,5), nicht die Physik.
+- **Modi Leicht/Normal/Schwer/Rogue:** ändern Wertung, Griff (Raster oder frei) und eine griffige Sohle beim Aufsetzen. Rogue ist das wilde Original. Details auf der Variantenseite.
+- **Griff-Raster:** ca. 50 feste Griffpunkte (umgesetzt: 45), der Klick rastet auf den nächsten ein.
+- **Wasser-Auflösung je Schwierigkeit:** ausprobiert und gemessen, brachte keine bessere Reproduzierbarkeit. Verworfen, die Messung steht auf der Variantenseite.
 - **Wasser als Fläche:** Die Partikel bleiben die Simulation. Gezeichnet wird eine geglättete Fläche, die sich an die Partikel anpasst. Mit **?** sieht man weiter die einzelnen Partikel.
 
 ## Als Nächstes sinnvoll

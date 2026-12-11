@@ -43,6 +43,7 @@ func _run() -> void:
 	test_save_data()
 	await test_difficulty_and_menu()
 	test_water_surface()
+	await test_grab_grid()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -464,3 +465,24 @@ func test_water_surface() -> void:
 		area += BottleShape.polygon_area(poly)
 	var expected := b.water.fill * BottleShape.polygon_area(BottleShape.INTERIOR)
 	check("Fläche passt grob zur Füllmenge", polys.size() >= 1 and absf(area - expected) < expected * 0.5, "%.0f px² gezeichnet, %.0f px² erwartet" % [area, expected])
+
+
+func test_grab_grid() -> void:
+	print("Griff-Raster und Rogue")
+	var n := BottleShape.grab_points().size()
+	check("Rund 50 Griffpunkte", n >= 35 and n <= 65, "%d Punkte" % n)
+	await lab.start(0)
+	var g = lab.game
+	g.set_mode(LandingJudge.Difficulty.NORMAL)
+	var b: Bottle = g.bottle
+	var a := []
+	for off in [Vector2(-1.5, 1.0), Vector2(1.5, -1.0)]:
+		b.grab(b.global_transform * (Vector2(3, 24) + off))
+		a.append(b.anchor_local)
+		b.release()
+	check("Raster: zwei nahe Klicks greifen denselben Punkt", a[0] == a[1], str(a))
+	g.set_mode(LandingJudge.Difficulty.ROGUE)
+	b.grab(b.global_transform * Vector2(3, 20))
+	check("Rogue: frei greifen", b.anchor_local.distance_to(Vector2(3, 20)) < 0.01, str(b.anchor_local))
+	b.release()
+	g.set_mode(LandingJudge.Difficulty.NORMAL)

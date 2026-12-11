@@ -20,6 +20,13 @@ var _difficulty_button: Button
 var _play_button: Button
 var _reset_button: Button
 var _reset_armed := false
+var _mode_hint: Label
+const MODE_HINTS := [
+	"Griff rastet ein, sehr griffige Landung, milde Wertung. ×0,5 Aura.",
+	"Griff rastet ein, griffige Landung.",
+	"Griff rastet ein, rutschige Landung, strenge Wertung. ×1,5 Aura.",
+	"Frei greifen, keine Hilfe. Wild. ×2 Aura.",
+]
 
 
 func _init(level_defs: Array, save_data: SaveData) -> void:
@@ -53,6 +60,8 @@ func _ready() -> void:
 	_main.add_child(_big_button("Level wählen", _show_levels))
 	_difficulty_button = _big_button("", _cycle_difficulty)
 	_main.add_child(_difficulty_button)
+	_mode_hint = _label("", 18)
+	_main.add_child(_mode_hint)
 	_main.add_child(_label("Greifen, schwingen, loslassen.\nStehend: Aura. Auf dem Deckel: sehr viel Aura.", 18))
 
 	_level_page = _page()
@@ -116,7 +125,8 @@ func close() -> void:
 
 
 func refresh() -> void:
-	_difficulty_button.text = "Schwierigkeit: %s" % LandingJudge.DIFFICULTY_NAMES[difficulty]
+	_difficulty_button.text = "Modus: %s" % LandingJudge.DIFFICULTY_NAMES[difficulty]
+	_mode_hint.text = MODE_HINTS[difficulty]
 	for c in _level_list.get_children():
 		c.queue_free()
 	for i in levels.size():
@@ -144,7 +154,7 @@ func _show_levels() -> void:
 
 
 func _cycle_difficulty() -> void:
-	difficulty = (difficulty + 1) % 3
+	difficulty = (difficulty + 1) % LandingJudge.DIFFICULTY_NAMES.size()
 	difficulty_changed.emit(difficulty)
 	refresh()
 

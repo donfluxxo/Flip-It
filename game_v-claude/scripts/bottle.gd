@@ -21,10 +21,17 @@ extends RigidBody2D
 ## Zusätzliche Drehdämpfung nur während des Haltens (Hand dämpft das Pendeln).
 @export var held_angular_damp := 1.5
 
+## Drehdämpfung, solange die Flasche etwas berührt und nicht gehalten wird. Wirkt wie eine
+## griffige Sohle: Nach dem Aufsetzen kippt sie etwas gutmütiger. Keine Aufrichthilfe,
+## die Richtung der Drehung bleibt erhalten. 0 = aus. (Spieltest-Wunsch "etwas leichter")
+@export var contact_angular_damp := 6.0
+
 @export_group("Simulation")
 @export var substeps := 2
 
 var coupled := true
+## Griff rastet auf das Punkteraster ein (aus = frei an jedem Pixel, Rogue-Modus).
+var grab_on_grid := true
 var water := WaterSim.new()
 var held := false
 var anchor_local := Vector2.ZERO
@@ -82,6 +89,16 @@ func setup_water(fill: float) -> void:
 	water.place(xf, Vector2.ZERO, 0.0, xf * BottleShape.DRY_COM)
 
 
+## Übernimmt die Physik-Werte eines Modus (siehe LandingJudge.DIFFICULTY_SETTINGS).
+func apply_mode(cfg: Dictionary) -> void:
+	grab_on_grid = cfg.grid
+	water.spacing = cfg.spacing
+	water.radius = cfg.spacing * 0.5
+	water.wall_friction = cfg.wall_friction
+	contact_angular_damp = cfg.contact_damp
+	setup_water(water.fill)
+
+
 func total_mass() -> float:
 	return dry_mass + water.total_mass
 
@@ -131,7 +148,8 @@ func hit_test(world_point: Vector2, tolerance: float = 14.0) -> bool:
 
 func grab(world_point: Vector2) -> void:
 	held = true
-	anchor_local = global_transform.affine_inverse() * world_point
+	var local := global_transform.affine_inverse() * world_point
+	anchor_local = BottleShape.nearest_grab_point(local) if grab_on_grid else local
 	grab_target = world_point
 	grab_target_velocity = Vector2.ZERO
 	sleeping = false
@@ -206,6 +224,9 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 		water.step(h, g, xf, body, coupled)
 		v = body.v
 		w = body.w
+
+	if not held and contact_angular_damp > 0.0 and state.get_contact_count() > 0:
+		w /= 1.0 + contact_angular_damp * dt
 
 	if not (v.is_finite() and is_finite(w)):
 		# Notbremse: sollte nie passieren. Lieber zurücksetzen als mit NaN weiterrechnen.
@@ -304,6 +325,10 @@ func _draw() -> void:
 		draw_circle(wc, 4.0, Color("#3d7fa0"))
 		for p in water.pos:
 			draw_arc(inv * p, water.radius, 0, TAU, 10, Color(0.2, 0.4, 0.6, 0.6), 1.0)
+	if grab_on_grid and (held or debug_draw):
+		# Rasterpunkte dezent zeigen, damit man sieht, wo man greifen kann.
+		for p in BottleShape.grab_points():
+			draw_circle(p, 1.6, Color(BottleShape.OUTLINE, 0.28))
 	if held:
 		draw_arc(anchor_local, 9.0, 0, TAU, 20, BottleShape.CAP, 3.0)
 		if debug_draw:

@@ -68,6 +68,7 @@ func _ready() -> void:
 	hud.menu_pressed.connect(open_menu)
 	save = SaveData.new(save_path)
 	judge.set_difficulty(save.get_setting("difficulty", LandingJudge.Difficulty.NORMAL))
+	bottle.apply_mode(LandingJudge.DIFFICULTY_SETTINGS[judge.difficulty])
 	menu = Menu.new(levels, save)
 	menu.difficulty = judge.difficulty
 	add_child(menu)
@@ -95,9 +96,17 @@ func _start_from_menu(level: int) -> void:
 
 
 func _on_difficulty(d: int) -> void:
+	set_mode(d)
+
+
+## Wechselt Schwierigkeit/Modus: Wertung und Physik, danach frischer Versuch.
+func set_mode(d: int) -> void:
 	judge.set_difficulty(d)
-	save.set_setting("difficulty", d)
+	bottle.apply_mode(LandingJudge.DIFFICULTY_SETTINGS[d])
+	if save != null:
+		save.set_setting("difficulty", d)
 	_update_record()
+	new_attempt()
 
 
 func _update_record() -> void:
