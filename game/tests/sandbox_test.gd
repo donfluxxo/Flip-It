@@ -57,6 +57,7 @@ func _run() -> void:
 	_check(reference_velocity.distance_to(release_velocity) < 0.1 and absf(reference_spin - release_spin) < 0.01,
 			"Beide A/B-Würfe beginnen mit gleicher Geschwindigkeit und Drehung.")
 	_check(absf(coupled_spin - rigid_spin) > 0.05, "Wasser verändert die Rotation im A/B-Wurf.")
+	await _fast_touch_throw()
 	if failures == 0:
 		print("Sandbox-Test bestanden. Griff Bauch/Hals %.2f/%.2f rad/s, Flug Kopplung aus/an %.2f/%.2f rad/s."
 				% [belly_spin, neck_spin, rigid_spin, coupled_spin])
@@ -179,6 +180,35 @@ func _flight(coupled: bool) -> float:
 	var spin: float = bottle.angular_velocity
 	_check(is_finite(spin) and spin > 0.0, "Drehrichtung bleibt im Flug stabil.")
 	return spin
+
+
+func _fast_touch_throw() -> void:
+	await _settle()
+	var start := _on_bottle(BELLY)
+	var swipe := Vector2(156, -144)
+	_touch(start, 0, true)
+	await _ticks(2)
+	_check(bottle.held, "Der schnelle Testwisch greift am Bauch.")
+	for tick in range(1, 7):
+		var drag := InputEventScreenDrag.new()
+		drag.index = 0
+		drag.position = start + swipe * (tick / 6.0)
+		root.push_input(drag, true)
+		await _ticks(1)
+	var release_y: float = bottle.position.y
+	var release_speed: float = bottle.linear_velocity.length()
+	_touch(start + swipe, 0, false)
+	var apex_y := release_y
+	for tick in 180:
+		await _ticks(1)
+		apex_y = minf(apex_y, bottle.position.y)
+		if tick > 2 and bottle.contact_count > 0:
+			break
+	_check(release_y - apex_y > 15.0, "Auch ein kurzer, schneller Touchwisch hebt die Flasche ab.")
+	var playfield := Rect2(Vector2.ZERO, Vector2(root.content_scale_size))
+	_check(bottle.contact_count > 0 and playfield.has_point(bottle.position),
+			"Der schnelle diagonale Wurf aus der Mitte landet im Hochformat-Spielfeld.")
+	print("Schneller Touchwurf mit %.0f px/s, Endposition x = %.0f px." % [release_speed, bottle.position.x])
 
 
 func _settle() -> void:

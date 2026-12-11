@@ -7,7 +7,10 @@ const WaterModel = preload("res://scripts/water_model.gd")
 @export_group("Griff")
 @export_range(100.0, 1800.0, 10.0) var spring_stiffness := 650.0
 @export_range(2.0, 90.0, 1.0) var spring_damping := 38.0
-@export_range(2000.0, 90000.0, 1000.0) var max_grab_force := 48000.0
+@export_range(2000.0, 90000.0, 1000.0) var max_grab_force := 12000.0
+@export_range(100.0, 1200.0, 10.0, "suffix:px/s") var max_side_speed := 220.0
+@export_range(200.0, 2000.0, 10.0, "suffix:px/s") var max_vertical_speed := 680.0
+@export_range(2.0, 20.0, 0.5, "suffix:rad/s") var max_grab_spin := 7.0
 @export_group("Wasser")
 @export var water_coupling_enabled := true:
 	set(value):
@@ -104,18 +107,33 @@ func _apply_grab_force(state: PhysicsDirectBodyState2D) -> void:
 	var offset := anchor_world - state.transform.origin
 	var arm := offset - state.center_of_mass
 	var anchor_velocity := state.linear_velocity + state.angular_velocity * Vector2(-arm.y, arm.x)
-	var relative_velocity := _pointer_velocity - anchor_velocity
-
 	# Implizite Feder: quer zum Hebel bewegt dieselbe Kraft den Griffpunkt stärker
 	# (Rotation plus Translation). Der Deckelgriff bleibt so auch bei 60 Hz stabil.
 	var response := spring_damping + spring_stiffness * dt
-	var drive := spring_stiffness * (_pointer_world - anchor_world) + response * relative_velocity
+	var target_velocity := _pointer_velocity + (_pointer_world - anchor_world) * (spring_stiffness / response)
+	# Der Griffpunkt darf um die Flaschenmitte schwingen. Für den Weg der
+	# gesamten Flasche gilt weiter unten ein engeres seitliches Tempolimit.
+	var speed_limits := Vector2(max_side_speed, max_vertical_speed)
+	var anchor_limits := Vector2(max_side_speed * 1.5, max_vertical_speed)
+	target_velocity /= maxf(1.0, (target_velocity / anchor_limits).length())
+	var drive := response * (target_velocity - anchor_velocity)
 	var radial_direction := arm.normalized()
 	var radial_force := radial_direction * drive.dot(radial_direction)
 	var inverse_tangent_mass := state.inverse_mass + arm.length_squared() * state.inverse_inertia
 	var force := radial_force / (1.0 + dt * response * state.inverse_mass)
 	force += (drive - radial_force) / (1.0 + dt * response * inverse_tangent_mass)
-	state.apply_force(force.limit_length(max_grab_force), offset)
+	force = force.limit_length(max_grab_force)
+	# Am langen Hebel können Griffpunkt und Flaschenmitte entgegengesetzt
+	# laufen. Translation und Drehmoment der Feder getrennt dosieren.
+	var next_velocity := state.linear_velocity + force * (dt * state.inverse_mass)
+	var bounded_velocity := next_velocity / maxf(1.0, (next_velocity / speed_limits).length())
+	var linear_force := (bounded_velocity - state.linear_velocity) / (dt * state.inverse_mass)
+	state.apply_central_force(linear_force.limit_length(max_grab_force))
+	if state.inverse_inertia > 0.0:
+		var torque := arm.cross(force)
+		var next_spin := state.angular_velocity + torque * dt * state.inverse_inertia
+		var bounded_spin := clampf(next_spin, -max_grab_spin, max_grab_spin)
+		state.apply_torque((bounded_spin - state.angular_velocity) / (dt * state.inverse_inertia))
 
 
 func _update_free_flight(state: PhysicsDirectBodyState2D) -> void:

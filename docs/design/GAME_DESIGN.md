@@ -8,8 +8,8 @@ Eine Flasche steht auf ebenem Boden. Der Daumen oder die linke Maustaste hält s
 | --- | --- |
 | Spielfeld | Hochformat für 540 × 960 logische Pixel, freier Raum über einem ebenen Boden. Flaschenkörper und Deckel haben eigene Kollisionsflächen. |
 | Griff | Ein aktiver Finger oder die linke Maustaste hält einen festen lokalen Anker. Eine unsichtbare, gedämpfte Feder zieht am Anker. Die Hebellänge verändert die Drehung. |
-| Wurf | Beim Loslassen endet der Griff. Lineare und angulare Geschwindigkeit ergeben sich aus der Bewegung bis dahin. |
-| Wasser | Modellfüllung von 30 % des angenäherten Bauchquerschnitts. 24 hellblaue Massensamples machen die Verteilung beim Halten, Werfen und Landen sichtbar. |
+| Wurf | Sanfte Züge folgen der Feder direkt. Bei schnellen Wischern bleibt nach oben mehr Spielraum als zur Seite. Beim Loslassen fliegt die Flasche mit dem aufgebauten Schwung weiter. |
+| Wasser | Modellfüllung von 30 % des angenäherten Bauchquerschnitts. Die 24 Massensamples formen eine hellblaue Wasserfläche. Bei eingeschalteten Messwerten sieht man auch die einzelnen Samples. |
 | Vergleich | Die Wasserkopplung lässt sich im Flug oder vor dem Wurf umschalten. In beiden Stellungen bleiben Wassermenge, Teilchenbewegung, Body-Masse und Kollisionsformen gleich. |
 | Darstellung | Papierfarbener Hintergrund, dunkle Kontur, hellblaues Wasser und warmer Deckel aus der Farbskizze. Messwerte und Griffpunkt lassen sich für den Spieltest einblenden. |
 
@@ -19,12 +19,18 @@ Eine Flasche steht auf ebenem Boden. Der Daumen oder die linke Maustaste hält s
 
 **Feder.** Der `RigidBody2D` behält Godots normale Gravitation und Kollisionsauflösung. In `_integrate_forces(state)` berücksichtigt die Dämpfung auch die Geschwindigkeit des Griffpunkts durch Rotation. `apply_force` erhält die Kraft und den vom Body-Ursprung gemessenen Versatz in Weltachsen. Ein Kraftlimit und die effektive Masse am Anker begrenzen die Reaktion bei schnellen Richtungswechseln. [PhysicsDirectBodyState2D](https://docs.godotengine.org/en/stable/classes/class_physicsdirectbodystate2d.html)
 
+**Wurfdosierung.** Der erste Spieltest zeigte, dass schnelle Wischer die schmale Spielfläche leicht überspannen. Daher wird das Zieltempo, mit dem die Feder den Griffpunkt nachführt, in Wischrichtung begrenzt. Der erste Tuningstand erlaubt seitlich 320 und vertikal 900 logische px/s. Schräge Züge liegen zwischen beiden Grenzen. Unterhalb der Grenze greift die bisherige Federkennlinie. Ausholen am Hals kann weiterhin genügend Drehung für einen vollständigen Flip erzeugen.
+
 **Wasser.** Der rechteckige Modellinnenraum umfasst den Bauch der Flasche. Jeder Physiktick hat zwei Wasser-Teilschritte. Darin werden benachbarte Samples auseinandergeschoben und auf den bewegten Innenraum begrenzt. Für das Wasser wirkt die Weltgravitation abzüglich der Translationsbeschleunigung der Flasche. Das Wasser kann sich so in einer gehaltenen, gekippten Flasche absetzen. Im gemeinsamen freien Fall hebt sich diese Beschleunigung auf.
 
 Aus trockener Flasche und Wasser berechnet das Modell einen gemeinsamen Schwerpunkt und die Verteilungsträgheit um diesen Punkt. Die trockene Modellmasse von 0,35 und die Wassermasse von 0,65 ergeben zusammen die Body-Masse 1. Diese Werte dienen dem ersten Spieltest. Godots Kollisionsschwerpunkt und Kollisionsinertie bleiben fest. Nur in einem zusammenhängenden freien Flug wirkt die Änderung der geglätteten Modellträgheit auf die Winkelgeschwindigkeit (`ω × I_vorher / I_jetzt`). Griff, Kontakt, Reset und Umschalten beginnen einen neuen Vergleich. Das ist eine Spielnäherung für die Rotation. Eine Rückwirkung einzelner Wasserstöße auf Landungen ist offen.
 
+**Wasserfläche.** Ein kleiner CanvasItem-Shader zeichnet im Flaschenkörper die Verteilung der simulierten Masse. Wo mehrere Samples nah beieinander liegen, verschmelzen ihre Beiträge zu einer Fläche. Ihre weiche, leicht aufgehellte Kante folgt dem Wasser auch in Seiten- und Kopflage. Die Darstellung liest aus dem bestehenden Modell und funktioniert in beiden Stellungen des Kopplungsschalters. [Godot-CanvasItem-Shader](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/canvas_item_shader.html)
+
+![Drei Bilder desselben Godot-Wurfs. Links ruht das Wasser am Boden, in der Mitte schwappt es beim Ausholen zur Seite, rechts verteilt es sich im Flug.](assets/wasser-im-flip.png)
+
 ## Entscheidung nach dem ersten Spieltest
 
-donfluxxo beurteilt Federweg, Nachschwingen und Kontrollierbarkeit auf Maus und Touch. Entscheidend für die Wasserkopplung ist, ob der Unterschied bei vergleichbaren Würfen erkennbar und gut spielbar ist. Für das Tuning gibt es [einen kurzen Testablauf](../internal/SANDBOX.md).
+donfluxxo fand Greifen und Physik im ersten Entwurf gut, die Wurfkraft zu hoch. Beim nächsten Spieltest zählen die Reichweite schneller Wischer, die erreichbare Drehung am Hals und die Lesbarkeit der Wasserfläche auf dem Handy. Für das Tuning gibt es [einen kurzen Testablauf](../internal/SANDBOX.md).
 
 Die Vision sieht aufrechte Landungen auf Boden oder Deckel vor. Die automatische Bewertung als Win, Mega Win oder Fail sowie Tisch und Hocker folgen frühestens nach der Sandbox-Abnahme. Wippe, weitere Füllstände und Sound bleiben spätere Ideen.

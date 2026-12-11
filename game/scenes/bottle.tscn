@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/bottle.gd" id="1_body"]
 [ext_resource type="Script" path="res://scripts/bottle_visual.gd" id="2_visual"]
+[ext_resource type="Shader" path="res://shaders/water_surface.gdshader" id="3_water"]
 
 [sub_resource type="PhysicsMaterial" id="Material_bottle"]
 friction = 0.65
@@ -9,6 +10,10 @@ bounce = 0.08
 
 [sub_resource type="RectangleShape2D" id="Shape_cap"]
 size = Vector2(26, 12)
+
+[sub_resource type="ShaderMaterial" id="Material_water"]
+resource_local_to_scene = true
+shader = ExtResource("3_water")
 
 [node name="Bottle" type="RigidBody2D"]
 physics_material_override = SubResource("Material_bottle")
@@ -27,6 +32,9 @@ polygon = PackedVector2Array(-23, 59, -28, 54, -28, -52, -26, -57, -11, -69, -11
 [node name="Cap" type="CollisionShape2D" parent="."]
 position = Vector2(0, -82)
 shape = SubResource("Shape_cap")
+
+[node name="Fill" type="Polygon2D" parent="."]
+material = SubResource("Material_water")
 
 [node name="Ink" type="Node2D" parent="."]
 script = ExtResource("2_visual")
