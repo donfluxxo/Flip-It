@@ -56,3 +56,9 @@
 - Neu: Preset „Web“ ohne Threads (`game_v-claude/export_presets.cfg`), `build/` ist ignoriert. HUD-Knöpfe ohne Sonderzeichen, weil die Web-Schrift ☰ ◀ ↺ ▶ nicht kennt. Anleitung auf der [Variantenseite](CLAUDE_VARIANTE.md#web-export-und-handy-test).
 - Ein Claude-Artifact als Link ging nicht, weil `.pck`-Dateien dort nicht ausgeliefert werden. GitHub Pages ist für das private Repo nicht aktiv. Das Zip liegt deshalb in den Projektdateien, zum Hochladen auf itch.io oder Netlify Drop.
 - Geprüft: 59 von 59 Tests, Build lädt in Chromium mit Handy-Emulation, Touch-Wurf funktioniert. Echtes Handy ungetestet.
+
+## 2026-12-11 · Claude Code · Claude-Variante: Sound, Highscore, weniger Text, Wasser-Shader
+
+- donfluxxo testet auf itch.io und wollte als Polish: Sound (unbedingt), Highscores, weniger Infos (im Menü keine Modus-Beschreibungen), Ton-Schalter, Wasser so smooth wie in Codex' Version und nach Erfolg/Fail irgendwo tippen zum Neustart. Schriften bleiben wie sie sind (donfluxxo hat das zurückgenommen).
+- Umgesetzt: zehn synthetische Klänge (`tools/make_sfx.py`, `scripts/sfx.gd`), „Ton: an/aus“ im Menü (gespeichert), Highscore je Modus im Menü, HUD nur noch mit Level, Ziel, Aura und Rekord, Debug auf F3. Wasser per Dichte-Shader nach dem Vorbild von `game/shaders/water_surface.gdshader`; die alte Polygon-Fläche ist entfernt. Tippen nach dem Ergebnis startet neu.
+- Tests: 67 von 67 bestanden. Neuer Web-Export geprüft in Chromium mit Handy-Emulation. Wie die Klänge auf dem Handy klingen, ist ungetestet.

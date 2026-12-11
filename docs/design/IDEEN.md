@@ -9,13 +9,13 @@ Ideen von donfluxxo aus dem Spieltest der [Claude-Variante](../internal/CLAUDE_V
 - **Modi Leicht/Normal/Schwer/Rogue:** ändern Wertung, Griff (Raster oder frei) und eine griffige Sohle beim Aufsetzen. Rogue ist das wilde Original. Details auf der Variantenseite.
 - **Griff-Raster:** ca. 50 feste Griffpunkte (umgesetzt: 45), der Klick rastet auf den nächsten ein.
 - **Wasser-Auflösung je Schwierigkeit:** ausprobiert und gemessen, brachte keine bessere Reproduzierbarkeit. Verworfen, die Messung steht auf der Variantenseite.
-- **Wasser als Fläche:** Die Partikel bleiben die Simulation. Gezeichnet wird eine geglättete Fläche, die sich an die Partikel anpasst. Mit **?** sieht man weiter die einzelnen Partikel.
+- **Wasser als Fläche:** Die Partikel bleiben die Simulation. Gezeichnet wird eine geglättete Fläche, die sich an die Partikel anpasst. Gezeichnet per Shader wie in Codex' Version, mit **F3** sieht man weiter die einzelnen Partikel.
+- **Soundeffekte:** synthetisch erzeugt, Mischung aus echt (Plopp, Schwappen, Whoosh) und Meme (Airhorn beim Deckel, Posaune beim Fail). Ton an/aus im Menü. Später ggf. durch echte Aufnahmen ersetzen.
 
 ## Als Nächstes sinnvoll
 
-1. **Soundeffekte:** Plopp beim Landen, Wasserschwappen abhängig vom Wassertempo, Plastik-Klonk bei harten Kontakten, Fanfare/Vine-Boom bei Mega Win, Mini-Posaune bei Fail. Kurz und leicht ersetzbar, zuerst als generierte oder freie Samples. Braucht donfluxxos Wahl beim Stil.
-2. **Mehr Level über Füllstand:** Viel Wasser (55 %) auf dem Hocker, fast leer auf der Wippe. Kostet fast nichts, weil Level Daten sind. Pro Level nur eine neue Schwierigkeit.
-3. **Objekte, die umfallen können:** zum Beispiel ein Bücherstapel oder ein Glas als Ziel, das selbst kippen kann, oder Hindernisse im Weg. Ein RigidBody pro Objekt, das Ziel-Meta gibt es schon.
+1. **Mehr Level über Füllstand:** Viel Wasser (55 %) auf dem Hocker, fast leer auf der Wippe. Kostet fast nichts, weil Level Daten sind. Pro Level nur eine neue Schwierigkeit.
+2. **Objekte, die umfallen können:** zum Beispiel ein Bücherstapel oder ein Glas als Ziel, das selbst kippen kann, oder Hindernisse im Weg. Ein RigidBody pro Objekt, das Ziel-Meta gibt es schon.
 
 ## Später / eigener Modus
 

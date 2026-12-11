@@ -44,7 +44,12 @@ func _run() -> void:
 	await test_difficulty_and_menu()
 	test_water_surface()
 	await test_grab_grid()
+	await test_polish()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
+	# Spiel vor dem Beenden abbauen, damit laufende Klänge sauber gestoppt sind.
+	lab.game.queue_free()
+	for i in 5:
+		await process_frame
 	quit(1 if failures > 0 else 0)
 
 
@@ -457,14 +462,15 @@ func test_difficulty_and_menu() -> void:
 
 
 func test_water_surface() -> void:
-	print("Wasser als Fläche")
+	print("Wasser als Fläche (Shader)")
 	var b: Bottle = lab.game.bottle
-	var polys: Array = b.water_surface(b.global_transform.affine_inverse())
-	var area := 0.0
-	for poly in polys:
-		area += BottleShape.polygon_area(poly)
-	var expected := b.water.fill * BottleShape.polygon_area(BottleShape.INTERIOR)
-	check("Fläche passt grob zur Füllmenge", polys.size() >= 1 and absf(area - expected) < expected * 0.5, "%.0f px² gezeichnet, %.0f px² erwartet" % [area, expected])
+	b._update_water_shader()
+	var n: int = b._water_material.get_shader_parameter("count")
+	var pts: PackedVector2Array = b._water_material.get_shader_parameter("samples")
+	var inside := true
+	for i in n:
+		inside = inside and Geometry2D.is_point_in_polygon(pts[i], BottleShape.INTERIOR)
+	check("Shader bekommt alle Partikel in lokalen Koordinaten", n == b.water.pos.size() and inside, "%d von %d" % [n, b.water.pos.size()])
 
 
 func test_grab_grid() -> void:
@@ -486,3 +492,37 @@ func test_grab_grid() -> void:
 	check("Rogue: frei greifen", b.anchor_local.distance_to(Vector2(3, 20)) < 0.01, str(b.anchor_local))
 	b.release()
 	g.set_mode(LandingJudge.Difficulty.NORMAL)
+
+
+func test_polish() -> void:
+	print("Sound, Neustart per Tippen, Highscore, Ton aus")
+	await lab.start(0)
+	var g = lab.game
+	var b: Bottle = g.bottle
+	g.sfx.history.clear()
+	var p: Vector2 = b.global_transform * Vector2(0, 30)
+	g.try_grab(-1, p)
+	check("Greifen spielt einen Klang", g.sfx.history.has("grab"), str(g.sfx.history))
+	g.release_pointer()
+	# Ein sicherer Fail: kopfüber fallen lassen.
+	var r: Dictionary = await lab.drop(Levels.START + Vector2(0, -200), PI * 0.5, Vector2.ZERO, 0.0)
+	check("Ergebnis spielt seinen Klang", g.sfx.history.has("fail") or g.sfx.history.has("win") or g.sfx.history.has("mega"), "%s %s" % [r.state, str(g.sfx.history)])
+	check("Aufprall ist hörbar", g.sfx.history.has("thud"), str(g.sfx.history))
+	check("Direkt nach dem Ergebnis startet Tippen noch nicht neu", not g.tap_to_retry())
+	await lab.ticks(60)
+	if g.judge.is_result():
+		check("Tippen irgendwo startet neu", g.tap_to_retry() and g.judge.state == LandingJudge.State.READY)
+	else:
+		check("Tippen irgendwo startet neu", false, "kein Ergebnis mehr: %s" % LandingJudge.State.keys()[g.judge.state])
+	var path := "user://test_hs.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var sd := SaveData.new(path)
+	sd.record_win(0, 1, 500, 1, false)
+	sd.record_win(2, 1, 1200, 2, false)
+	sd.record_win(2, 2, 9999, 2, false)
+	check("Highscore summiert die besten Würfe je Modus", sd.highscore(1, 5) == 1700, str(sd.highscore(1, 5)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	g.menu._toggle_sound()
+	check("Ton aus wird gespeichert", Sfx.muted and bool(g.save.get_setting("muted", false)) and AudioServer.is_bus_mute(0))
+	g.menu._toggle_sound()
+	check("Ton wieder an", not Sfx.muted and not AudioServer.is_bus_mute(0))

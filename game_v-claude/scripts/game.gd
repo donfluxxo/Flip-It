@@ -49,6 +49,10 @@ var menu: Menu
 ## Tests setzen das vor _ready, damit sie nicht in die echten Rekorde schreiben und ohne Menü starten.
 var save_path := ""
 var show_menu_on_start := true
+var sfx: Sfx
+## Zeit seit dem Ergebnis; erst danach zählt ein Tippen als "nochmal", damit das Loslassen nicht sofort neu startet.
+const RESULT_TAP_DELAY := 0.35
+var _result_time := 0.0
 
 
 func _ready() -> void:
@@ -58,6 +62,8 @@ func _ready() -> void:
 	add_child(bottle)
 	fx = Fx.new()
 	add_child(fx)
+	sfx = Sfx.new()
+	add_child(sfx)
 	hud = Hud.new()
 	add_child(hud)
 	hud.reset_pressed.connect(new_attempt)
@@ -71,9 +77,12 @@ func _ready() -> void:
 	bottle.apply_mode(LandingJudge.DIFFICULTY_SETTINGS[judge.difficulty])
 	menu = Menu.new(levels, save)
 	menu.difficulty = judge.difficulty
+	menu.muted = bool(save.get_setting("muted", false))
+	Sfx.set_muted(menu.muted)
 	add_child(menu)
 	menu.play_requested.connect(_start_from_menu)
 	menu.difficulty_changed.connect(_on_difficulty)
+	menu.mute_changed.connect(func(on): Sfx.set_muted(on); save.set_setting("muted", on))
 	menu.reset_records_requested.connect(func(): save.clear(); save.set_setting("difficulty", judge.difficulty); _update_record())
 	load_level(int(save.get_setting("last_level", 0)) % levels.size())
 	if show_menu_on_start:
@@ -140,6 +149,7 @@ func new_attempt() -> void:
 	measured_velocity = Vector2.ZERO
 	measured_angular = 0.0
 	judge.reset()
+	_result_time = 0.0
 	_flips_shown = 0
 	hud.show_result("", "", LandingJudge.State.READY)
 	hud.set_stats(attempts, wins, megas, aura)
@@ -158,6 +168,11 @@ func _build_level() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# Greifen erst hier, damit HUD-Knöpfe Vorrang haben.
 	if _pointer != NO_POINTER or event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	var pressed: bool = (event is InputEventScreenTouch and event.pressed) or \
+		(event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed)
+	if pressed and tap_to_retry():
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch and event.pressed:
 		try_grab(event.index, _to_world(event.position))
@@ -189,6 +204,16 @@ func _to_world(screen: Vector2) -> Vector2:
 	return get_canvas_transform().affine_inverse() * screen
 
 
+## Nach Erfolg oder Fail: irgendwo tippen startet den nächsten Versuch.
+func tap_to_retry() -> bool:
+	if menu != null and menu.visible:
+		return false
+	if not judge.is_result() or _result_time < RESULT_TAP_DELAY:
+		return false
+	new_attempt()
+	return true
+
+
 ## Öffentlich, damit Tests ohne Eingabe-Events steuern können.
 func try_grab(id: int, world: Vector2) -> bool:
 	if menu != null and menu.visible:
@@ -206,6 +231,7 @@ func try_grab(id: int, world: Vector2) -> bool:
 	_pointer_vel = Vector2.ZERO
 	bottle.grab(world)
 	judge.on_grab()
+	Sfx.play("grab")
 	return true
 
 
@@ -218,6 +244,9 @@ func release_pointer() -> void:
 		return
 	_pointer = NO_POINTER
 	bottle.release()
+	var speed := bottle.linear_velocity.length()
+	if speed > 150.0:
+		Sfx.play("throw", linear_to_db(clampf(speed / 700.0, 0.3, 1.0)), randf_range(0.95, 1.08))
 	attempts += 1
 	judge.on_release()
 	_flips_shown = 0
@@ -240,6 +269,7 @@ func _physics_process(delta: float) -> void:
 		bottle.grab_target = _pointer_pos
 		bottle.grab_target_velocity = _pointer_vel
 
+	_impact_speed = measured_velocity.length()
 	var pos := bottle.global_position
 	var rot := bottle.rotation
 	measured_velocity = measured_velocity.lerp((pos - _last_pos) / delta, 0.5)
@@ -249,13 +279,20 @@ func _physics_process(delta: float) -> void:
 	_last_rot = rot
 
 	var before := judge.state
-	judge.update(delta, rot, measured_velocity, measured_angular, rot_step, _contact_info(), _out_of_bounds())
+	var gap_before := _contact_gap
+	var contacts := _contact_info()
+	if _contact_gap == 0 and gap_before > 3 and _pointer == NO_POINTER:
+		_impact_sound()
+	if judge.is_result():
+		_result_time += delta
+	judge.update(delta, rot, measured_velocity, measured_angular, rot_step, contacts, _out_of_bounds())
 	if judge.state == LandingJudge.State.FLYING:
 		var flips := judge.live_flips()
 		if flips > _flips_shown:
 			_flips_shown = flips
 			hud.pop_flip(flips)
 			fx.kick(0.6 + 0.7 * flips)
+			Sfx.play("flip", -2.0, 1.0 + 0.12 * mini(flips - 1, 6))
 	if judge.state != before and judge.is_result():
 		_on_result()
 
@@ -263,6 +300,20 @@ func _physics_process(delta: float) -> void:
 		_fail_timer -= delta
 		if _fail_timer <= 0.0:
 			new_attempt()
+
+
+## Aufprall: dumpfer Plastik-Plopp, bei hartem Aufprall schwappt das Wasser hörbar.
+func _impact_sound() -> void:
+	var speed := maxf(_impact_speed, measured_velocity.length())
+	if speed < 60.0:
+		return
+	var vol := linear_to_db(clampf(speed / 900.0, 0.15, 1.0))
+	Sfx.play("thud", vol, randf_range(0.9, 1.1))
+	if speed > 250.0 and bottle.water.count > 0:
+		Sfx.play("slosh", vol - 4.0, randf_range(0.9, 1.15))
+
+
+var _impact_speed := 0.0
 
 
 func _contact_info() -> Array:
@@ -321,16 +372,20 @@ func _on_result() -> void:
 		if broken.has("throw"):
 			last_flavor.line = "NEUER REKORD! " + last_flavor.line
 			fx.kick(4.0)
+			get_tree().create_timer(0.45).timeout.connect(func(): Sfx.play("record"))
 		_update_record()
 	match judge.state:
 		LandingJudge.State.FAIL:
 			fx.kick(0.8)
+			Sfx.play("fail", -3.0)
 		LandingJudge.State.WIN:
 			fx.kick(1.5 + 1.0 * flips)
+			Sfx.play("win")
 		_:
 			fx.kick(3.0 + 1.0 * flips)
+			Sfx.play("mega", -2.0)
 	aura += last_flavor.aura
-	var hint := "Tippe Neu oder >" if judge.state != LandingJudge.State.FAIL else judge.reason
+	var hint := "Tippen: nochmal" if judge.state != LandingJudge.State.FAIL else judge.reason
 	hud.show_result(last_flavor.title, last_flavor.line + "\n" + hint, judge.state)
 	hud.set_stats(attempts, wins, megas, aura)
 

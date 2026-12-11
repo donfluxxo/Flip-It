@@ -6,6 +6,7 @@ extends CanvasLayer
 signal play_requested(level: int)
 signal difficulty_changed(difficulty: int)
 signal reset_records_requested
+signal mute_changed(muted: bool)
 
 var levels: Array = []
 var save: SaveData
@@ -20,13 +21,9 @@ var _difficulty_button: Button
 var _play_button: Button
 var _reset_button: Button
 var _reset_armed := false
-var _mode_hint: Label
-const MODE_HINTS := [
-	"Griff rastet ein, sehr griffige Landung, milde Wertung. ×0,5 Aura.",
-	"Griff rastet ein, griffige Landung.",
-	"Griff rastet ein, rutschige Landung, strenge Wertung. ×1,5 Aura.",
-	"Frei greifen, keine Hilfe. Wild. ×2 Aura.",
-]
+var _highscore: Label
+var _sound_button: Button
+var muted := false
 
 
 func _init(level_defs: Array, save_data: SaveData) -> void:
@@ -60,12 +57,21 @@ func _ready() -> void:
 	_main.add_child(_big_button("Level wählen", _show_levels))
 	_difficulty_button = _big_button("", _cycle_difficulty)
 	_main.add_child(_difficulty_button)
-	_mode_hint = _label("", 18)
-	_main.add_child(_mode_hint)
-	_main.add_child(_label("Greifen, schwingen, loslassen.\nStehend: Aura. Auf dem Deckel: sehr viel Aura.", 18))
+	_highscore = _label("", 22)
+	_main.add_child(_highscore)
+
+	# Ton an/aus klein oben rechts, auf jeder Menüseite.
+	_sound_button = _big_button("", _toggle_sound)
+	_sound_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_sound_button.offset_left = -150
+	_sound_button.offset_right = -16
+	_sound_button.offset_top = 16
+	_sound_button.offset_bottom = 68
+	_sound_button.add_theme_font_size_override("font_size", 20)
+	_root.add_child(_sound_button)
 
 	_level_page = _page()
-	_level_page.add_child(_label("Level", 56))
+	_level_page.add_child(_label("Level & Rekorde", 48))
 	_level_list = VBoxContainer.new()
 	_level_list.add_theme_constant_override("separation", 10)
 	_level_page.add_child(_level_list)
@@ -104,6 +110,7 @@ func _big_button(text: String, callback: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 64)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 26)
+	b.pressed.connect(func(): Sfx.play("tap"))
 	b.pressed.connect(callback)
 	return b
 
@@ -126,14 +133,16 @@ func close() -> void:
 
 func refresh() -> void:
 	_difficulty_button.text = "Modus: %s" % LandingJudge.DIFFICULTY_NAMES[difficulty]
-	_mode_hint.text = MODE_HINTS[difficulty]
+	var total := save.highscore(difficulty, levels.size())
+	_highscore.text = "Highscore %s: %d" % [LandingJudge.DIFFICULTY_NAMES[difficulty], total] if total > 0 else ""
+	_sound_button.text = "Ton: aus" if muted else "Ton: an"
 	for c in _level_list.get_children():
 		c.queue_free()
 	for i in levels.size():
 		var b := save.best(i, difficulty)
 		var info := "noch kein Sieg"
 		if b.best_throw > 0:
-			info = "Rekord +%d · %d Flips · %d×/%d× Deckel" % [b.best_throw, b.most_flips, b.wins, b.megas]
+			info = "Rekord +%d · %d Flips" % [b.best_throw, b.most_flips]
 		var button := _big_button("%d · %s\n%s" % [i + 1, levels[i].name, info], func(): play_requested.emit(i))
 		button.custom_minimum_size = Vector2(0, 78)
 		button.add_theme_font_size_override("font_size", 20)
@@ -156,6 +165,12 @@ func _show_levels() -> void:
 func _cycle_difficulty() -> void:
 	difficulty = (difficulty + 1) % LandingJudge.DIFFICULTY_NAMES.size()
 	difficulty_changed.emit(difficulty)
+	refresh()
+
+
+func _toggle_sound() -> void:
+	muted = not muted
+	mute_changed.emit(muted)
 	refresh()
 
 

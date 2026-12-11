@@ -49,6 +49,12 @@ var _reset_v := Vector2.ZERO
 var _reset_w := 0.0
 var _outline_wobble: PackedVector2Array
 var _cap_wobble: PackedVector2Array
+## Wasserfläche (Shader über die Partikel) und Konturebene darüber.
+var _water_fill: Polygon2D
+var _water_material: ShaderMaterial
+var _overlay: Node2D
+const WATER_SHADER := preload("res://shaders/water_surface.gdshader")
+const MAX_WATER_SAMPLES := 64
 
 
 func _init() -> void:
@@ -67,6 +73,17 @@ func _init() -> void:
 	physics_material_override = mat
 	_outline_wobble = Paint.wobble(BottleShape.SILHOUETTE, true, 0.9, 7)
 	_cap_wobble = Paint.wobble(Paint.rect_points(BottleShape.CAP_RECT), true, 0.7, 3, 8.0)
+	_water_material = ShaderMaterial.new()
+	_water_material.shader = WATER_SHADER
+	_water_material.set_shader_parameter("water", BottleShape.WATER)
+	_water_material.set_shader_parameter("surface", BottleShape.WATER.lightened(0.35))
+	_water_fill = Polygon2D.new()
+	_water_fill.polygon = BottleShape.INTERIOR
+	_water_fill.material = _water_material
+	add_child(_water_fill)
+	_overlay = Node2D.new()
+	_overlay.draw.connect(_draw_overlay)
+	add_child(_overlay)
 	setup_water(0.30)
 
 
@@ -247,89 +264,55 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 		})
 
 
-## Wasser als zusammenhängende Fläche: Kreise um die Partikel vereinigen, Lücken schließen
-## (erst aufblähen, dann schrumpfen) und auf den Innenraum zuschneiden. Lokale Koordinaten.
-func water_surface(inv: Transform2D) -> Array:
-	var blob := water.radius * 1.9
-	var merged: Array = []
-	for p in water.pos:
-		var c := _circle(inv * p, blob)
-		if merged.is_empty():
-			merged = [c]
-			continue
-		var next: Array = []
-		var acc := c
-		for poly in merged:
-			if Geometry2D.intersect_polygons(poly, acc).is_empty():
-				next.append(poly)
-			else:
-				var u := Geometry2D.merge_polygons(poly, acc)
-				acc = _largest(u)
-		next.append(acc)
-		merged = next
-	var out: Array = []
-	for poly in merged:
-		for grown in Geometry2D.offset_polygon(poly, 4.0, Geometry2D.JOIN_ROUND):
-			for shrunk in Geometry2D.offset_polygon(grown, -6.0, Geometry2D.JOIN_ROUND):
-				for clipped in Geometry2D.intersect_polygons(shrunk, BottleShape.INTERIOR):
-					if not Geometry2D.is_polygon_clockwise(clipped) and clipped.size() >= 3:
-						out.append(clipped)
-	return out
-
-
-static func _circle(c: Vector2, r: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in 12:
-		pts.append(c + Vector2.from_angle(TAU * i / 12.0) * r)
-	return pts
-
-
-static func _largest(polys: Array) -> PackedVector2Array:
-	var best: PackedVector2Array = polys[0]
-	var best_a := 0.0
-	for poly in polys:
-		if Geometry2D.is_polygon_clockwise(poly):
-			continue
-		var a := BottleShape.polygon_area(poly)
-		if a > best_a:
-			best_a = a
-			best = poly
-	return best
-
-
 func _process(_delta: float) -> void:
+	_update_water_shader()
 	queue_redraw()
+	_overlay.queue_redraw()
+
+
+func _update_water_shader() -> void:
+	var inv := global_transform.affine_inverse()
+	var pts := PackedVector2Array()
+	var n := mini(water.pos.size(), MAX_WATER_SAMPLES)
+	pts.resize(MAX_WATER_SAMPLES)
+	for i in n:
+		pts[i] = inv * water.pos[i]
+	_water_material.set_shader_parameter("samples", pts)
+	_water_material.set_shader_parameter("count", n)
+	_water_material.set_shader_parameter("kernel_radius", water.spacing * 1.6)
+	_water_fill.visible = not debug_draw
 
 
 func _draw() -> void:
-	var inv := global_transform.affine_inverse()
-	# Flaschenkörper leicht durchscheinend, Wasser als überlappende Tropfen.
+	# Flaschenkörper leicht durchscheinend; das Wasser zeichnet der Shader-Kindknoten darüber.
 	draw_colored_polygon(BottleShape.SILHOUETTE, Color(1, 1, 1, 0.55))
 	if debug_draw:
+		var inv := global_transform.affine_inverse()
 		for p in water.pos:
 			draw_circle(inv * p, water.radius * 1.55, BottleShape.WATER)
-	else:
-		for poly in water_surface(inv):
-			draw_colored_polygon(poly, BottleShape.WATER)
-			draw_polyline(poly + PackedVector2Array([poly[0]]), BottleShape.WATER.darkened(0.25), 2.0, true)
-	draw_polyline(_outline_wobble, BottleShape.OUTLINE, 3.0, true)
-	draw_colored_polygon(Paint.rect_points(BottleShape.CAP_RECT), BottleShape.CAP)
-	draw_polyline(_cap_wobble, BottleShape.OUTLINE, 3.0, true)
+
+
+func _draw_overlay() -> void:
+	var o := _overlay
+	var inv := global_transform.affine_inverse()
+	o.draw_polyline(_outline_wobble, BottleShape.OUTLINE, 3.0, true)
+	o.draw_colored_polygon(Paint.rect_points(BottleShape.CAP_RECT), BottleShape.CAP)
+	o.draw_polyline(_cap_wobble, BottleShape.OUTLINE, 3.0, true)
 	# Etikett-Strich für die Lesbarkeit der Drehung.
-	draw_line(Vector2(-28, 10), Vector2(28, 10), Color(BottleShape.OUTLINE, 0.35), 2.0)
-	draw_line(Vector2(-28, 40), Vector2(28, 40), Color(BottleShape.OUTLINE, 0.35), 2.0)
+	o.draw_line(Vector2(-28, 10), Vector2(28, 10), Color(BottleShape.OUTLINE, 0.35), 2.0)
+	o.draw_line(Vector2(-28, 40), Vector2(28, 40), Color(BottleShape.OUTLINE, 0.35), 2.0)
 
 	if debug_draw:
-		draw_circle(BottleShape.DRY_COM, 4.0, BottleShape.OUTLINE)
+		o.draw_circle(BottleShape.DRY_COM, 4.0, BottleShape.OUTLINE)
 		var wc := inv * water.center_of_mass()
-		draw_circle(wc, 4.0, Color("#3d7fa0"))
+		o.draw_circle(wc, 4.0, Color("#3d7fa0"))
 		for p in water.pos:
-			draw_arc(inv * p, water.radius, 0, TAU, 10, Color(0.2, 0.4, 0.6, 0.6), 1.0)
+			o.draw_arc(inv * p, water.radius, 0, TAU, 10, Color(0.2, 0.4, 0.6, 0.6), 1.0)
 	if grab_on_grid and (held or debug_draw):
 		# Rasterpunkte dezent zeigen, damit man sieht, wo man greifen kann.
 		for p in BottleShape.grab_points():
-			draw_circle(p, 1.6, Color(BottleShape.OUTLINE, 0.28))
+			o.draw_circle(p, 1.6, Color(BottleShape.OUTLINE, 0.28))
 	if held:
-		draw_arc(anchor_local, 9.0, 0, TAU, 20, BottleShape.CAP, 3.0)
+		o.draw_arc(anchor_local, 9.0, 0, TAU, 20, BottleShape.CAP, 3.0)
 		if debug_draw:
-			draw_line(anchor_local, inv * grab_target, Color(BottleShape.CAP, 0.8), 2.0)
+			o.draw_line(anchor_local, inv * grab_target, Color(BottleShape.CAP, 0.8), 2.0)

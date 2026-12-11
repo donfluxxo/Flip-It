@@ -9,8 +9,8 @@ Ein unabhängiger erster Aufschlag von Claude Code, wie sich die Vision umsetzen
 In Godot 4.8 im Projektmanager **Importieren** wählen und `game_v-claude/project.godot` öffnen, dann **F5**. Es ist ein eigenes Projekt mit eigenen Einstellungen (540 × 960, Hochformat, 120 Physikticks).
 
 - Flasche mit Maus oder Finger irgendwo greifen, schwingen, loslassen.
-- **< / >** wechselt das Level, **Neu** setzt zurück. Nach einem Fail geht es nach 1,4 s automatisch weiter.
-- **?** blendet Messwerte, Griffpunkt, Schwerpunkt und Wasserpartikel ein und zeigt den Schalter **Wasser: an/aus** für den A/B-Vergleich.
+- **< / >** wechselt das Level, **Neu** setzt zurück. Nach Erfolg oder Fail startet ein Tippen irgendwo den nächsten Versuch. Nach einem Fail geht es nach 1,6 s auch von allein weiter.
+- **F3** (Tastatur) blendet Messwerte, Griffpunkt, Schwerpunkt und Wasserpartikel ein und zeigt den Schalter **Wasser: an/aus** für den A/B-Vergleich. Der **?**-Knopf ist aus dem HUD verschwunden.
 
 ## Umfang
 
@@ -19,17 +19,18 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 | Bereich | Stand |
 | --- | --- |
 | Griff | Weicher Positions-Constraint, Maus und Touch, zweiter Finger und Touch-Abbruch abgefangen. Der Griff rastet auf das nächste von 45 Rasterpunkten über Flasche und Deckel ein (13 px Abstand, beim Halten sichtbar). Im Modus Rogue greift man frei an jedem Pixel |
-| Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter. Gezeichnet als geglättete Fläche über den Partikeln |
-| Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Modus Leicht/Normal/Schwer/Rogue, Rekorde löschen. „Menü“ im HUD öffnet es |
-| Rekorde | Pro Level und Schwierigkeit: bester Einzelwurf in Aura, meiste Flips, Siege und Deckel. Gespeichert in `user://flip_it_claude.cfg`. „NEUER REKORD!“ beim Brechen |
+| Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter. Gezeichnet per Shader als weiche Dichtefläche über den Partikeln mit heller Kante, wie in Codex' `game/` (`shaders/water_surface.gdshader`) |
+| Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Modus Leicht/Normal/Schwer/Rogue, Highscore des Modus, Rekorde löschen, „Ton: an/aus“ oben rechts. Ohne Erklärtexte. „Menü“ im HUD öffnet es |
+| Rekorde | Pro Level und Schwierigkeit: bester Einzelwurf in Aura, meiste Flips, Siege und Deckel. Gespeichert in `user://flip_it_claude.cfg`. „NEUER REKORD!“ mit Fanfare beim Brechen. Highscore je Modus = Summe der besten Würfe aller Level, steht im Menü |
 | Wertung | READY → HELD → FLYING → WIN / MEGA WIN / FAIL mit Grund („Umgefallen“, „Daneben“, „Zu wenig Drehung“, „Aus dem Bild“, „Zu lange unterwegs“) |
 | Level | 1 Boden · 2 Tisch · 3 Hocker · 4 Wippe · 5 Tisch mit 15 % Wasser |
-| HUD | Level, Ziel, Versuche/Siege, Aura-Stand mit Rang, Ergebnisbanner mit kurzem Pop, wenige große Knöpfe |
+| HUD | Nur Level, Ziel, Aura und Level-Rekord. Ergebnisbanner mit kurzem Pop, vier Knöpfe |
+| Sound | Synthetisch erzeugt (`tools/make_sfx.py`, keine fremden Samples): Knopf-Tick, Plastik-Knistern beim Greifen, Whoosh beim Wurf, Plopp und Schwappen beim Aufprall (lauter bei mehr Tempo), steigender Ton pro Flip, Glocke beim Stehen, Meme-Airhorn beim Deckel, „Wah wah wah“-Posaune beim Fail, Fanfare bei neuem Rekord. Ton aus wird gespeichert |
 | Witz | Aura statt Punkte: +500 für Stehen, +2000 für den Deckel, Abzug je nach Fail-Grund. Dazu ein zufälliger Spruch („Skill Issue.“, „Bro ist cooked.“, „Absolute Cinema.“) und Kommentare zu Serien. Ränge von NPC bis Final Boss |
 | Flip-Bonus | Jede volle Umdrehung im Flug blendet „+1 FLIP!“, „+2 DOPPEL!“, „+3 TRIPLE!“ … ein, jedes Mal größer, röter und schiefer. Dazu wackelt und zoomt die Kamera kurz, steigend mit der Zahl. Landet der Wurf, gibt es ab zwei Flips Bonus-Aura (2 → +400, 3 → +1200, 4 → +2400) |
 | Look | Papierfarbe, krumme Doodle-Konturen, Palette aus der Farbskizze |
 
-Nicht drin: Sound, Haptik, Export-Presets für Android/iOS (Web gibt es, siehe unten). Alle Level sind frei wählbar. Weitere Ideen und ihre Einordnung stehen im [Ideen-Backlog](../design/IDEEN.md).
+Nicht drin: Haptik, Export-Presets für Android/iOS (Web gibt es, siehe unten). Alle Level sind frei wählbar. Weitere Ideen und ihre Einordnung stehen im [Ideen-Backlog](../design/IDEEN.md).
 
 ## Technischer Ansatz und Unterschiede zu `game/`
 
@@ -81,7 +82,7 @@ Im Ordner `game_v-claude` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu G
 & $godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
 ```
 
-Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **59 von 59 bestanden** (Stand mit Modi, Griff-Raster und Rogue), ohne Fehler- oder Warnmeldungen:
+Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **67 von 67 bestanden** (Stand mit Sound, Neustart per Tippen und Wasser-Shader), ohne Fehler- oder Warnmeldungen:
 
 - Alle 5 Level: Flasche steht 3 s ruhig am Start (Versatz unter 0,3 px), Wasser liegt unten.
 - Freier Flug: Wasser verschiebt sich relativ zur Flasche um 1 px (keine Extra-Schwerkraft).
@@ -94,7 +95,8 @@ Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **59 von 59 bestanden** (
 - Flip-Zählung live und beim Landen, Bonusformel, Einblendung im Flug.
 - Rekorde: Speichern, Laden, nur Verbesserungen zählen, Schwierigkeiten getrennt.
 - Menü blockiert den Griff, Spielen lädt das gewählte Level, Schwer ist strenger als Leicht.
-- Wasserfläche: gezeichnete Fläche passt grob zur Füllmenge (2205 gegenüber 1881 px²).
+- Wasserfläche: Der Shader bekommt alle Partikel in lokalen Koordinaten.
+- Sound und Polish: Greifen, Aufprall und Ergebnis lösen ihre Klänge aus. Tippen startet erst 0,35 s nach dem Ergebnis neu. Highscore summiert je Modus, Ton aus wird gespeichert.
 - Griff-Raster: 45 Punkte, zwei nahe Klicks greifen denselben Punkt, Rogue greift frei.
 - Jeder Fail-Grund hat Sprüche und einen Aura-Abzug, Serien werden kommentiert.
 - Echte Maus- und Touch-Events durch den Viewport: greifen, ziehen, loslassen, zweiter Finger, Touch-Abbruch, Klick daneben.
@@ -122,7 +124,7 @@ Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **59 von 59 bestanden** (
 - Der Wassereffekt auf die Drehung ist mit etwa 10 % in 0,5 s eher schwach. Größter Hebel: Wassermasse und Wandreibung.
 - Mega Win war in der Zufallssuche ähnlich häufig wie ein normaler Sieg. Vielleicht sollte die Deckellandung strenger sein.
 - Landungen auf Hocker und Wippe sind eng. Ob das Herausforderung oder Frust ist, entscheidet der Spieltest.
-- Kein Sound, keine Android/iOS-Presets (siehe [Ideen-Backlog](../design/IDEEN.md)).
+- Keine Android/iOS-Presets (siehe [Ideen-Backlog](../design/IDEEN.md)).
 
 ## Zum Vergleich mit `game/`
 

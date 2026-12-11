@@ -36,9 +36,9 @@ func _ready() -> void:
 	top.offset_right = -20
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
-	title = _label(34)
-	goal = _label(22)
-	stats = _label(18)
+	title = _label(30)
+	goal = _label(19)
+	stats = _label(19)
 	top.add_child(title)
 	top.add_child(goal)
 	top.add_child(stats)
@@ -80,10 +80,10 @@ func _ready() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_child(spacer)
+	# Debug (F3) ist nicht mehr im HUD, damit unten nur das Nötigste steht.
 	coupling_button = _button("Wasser: an", _toggle_coupling)
 	coupling_button.visible = false
 	bar.add_child(coupling_button)
-	bar.add_child(_button("?", _toggle_debug))
 	show_result("", "", LandingJudge.State.READY)
 
 
@@ -100,6 +100,7 @@ func _button(text: String, callback: Callable) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(64, 52)
 	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func(): Sfx.play("tap"))
 	b.pressed.connect(callback)
 	return b
 
@@ -131,15 +132,13 @@ func set_level(index: int, total: int, def: Dictionary) -> void:
 var record_text := ""
 
 
-func set_stats(attempts: int, wins: int, megas: int, aura: int) -> void:
-	stats.text = "Versuche %d  ·  Stehend %d  ·  Deckel %d\nAura %d  ·  %s%s" % [attempts, wins, megas, aura, Flavor.rank(aura), record_text]
+## Nur das Wichtigste: Aura der Sitzung und der Rekord dieses Levels. Versuche & Co. stehen im Debug.
+func set_stats(_attempts: int, _wins: int, _megas: int, aura: int) -> void:
+	stats.text = "Aura %d%s" % [aura, record_text]
 
 
-func set_record(best: Dictionary, difficulty_name: String) -> void:
-	if best.best_throw > 0:
-		record_text = "\nRekord (%s): +%d · %d Flips" % [difficulty_name, best.best_throw, best.most_flips]
-	else:
-		record_text = "\nNoch kein Rekord (%s)" % difficulty_name
+func set_record(best: Dictionary, _difficulty_name: String) -> void:
+	record_text = "   ·   Rekord +%d" % best.best_throw if best.best_throw > 0 else ""
 
 
 func show_result(text: String, line: String, state: LandingJudge.State) -> void:
@@ -189,6 +188,11 @@ func pop_flip(flips: int) -> void:
 
 func set_debug_text(text: String) -> void:
 	debug_label.text = text
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		_toggle_debug()
 
 
 func _toggle_debug() -> void:

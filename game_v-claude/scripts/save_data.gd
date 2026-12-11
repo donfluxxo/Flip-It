@@ -26,6 +26,14 @@ func best(level: int, difficulty: int) -> Dictionary:
 	}
 
 
+## Highscore eines Modus: Summe der besten Würfe aller Level.
+func highscore(difficulty: int, level_count: int) -> int:
+	var total := 0
+	for i in level_count:
+		total += int(best(i, difficulty).best_throw)
+	return total
+
+
 ## Trägt einen gewerteten Erfolg ein. Rückgabe: Liste der gebrochenen Rekorde ("throw", "flips").
 func record_win(level: int, difficulty: int, throw_aura: int, flips: int, mega: bool) -> Array:
 	var s := _section(level, difficulty)
