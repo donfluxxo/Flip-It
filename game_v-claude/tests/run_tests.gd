@@ -1,0 +1,318 @@
+extends SceneTree
+## Headless-Testsuite. Aufruf (im Ordner game_v-claude):
+##   godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
+## Exitcode 0 = alles bestanden, 1 = mindestens eine Prüfung fehlgeschlagen.
+
+const Lab = preload("res://tests/throw_lab.gd")
+
+var lab
+var failures := 0
+var passes := 0
+
+
+func _initialize() -> void:
+	_run()
+
+
+func check(name: String, ok: bool, detail := "") -> void:
+	if ok:
+		passes += 1
+		print("  ok    %s  %s" % [name, detail])
+	else:
+		failures += 1
+		print("  FAIL  %s  %s" % [name, detail])
+
+
+func _run() -> void:
+	lab = Lab.new(self)
+	print("Flip It! (Claude-Variante) – Tests")
+	await test_rest_all_levels()
+	await test_water_free_flight()
+	await test_angular_momentum()
+	await test_water_slows_spin()
+	await test_grab_hold_and_shake()
+	await test_neck_vs_belly()
+	await test_input_events()
+	await test_judge_basics()
+	await test_reachable_wins()
+	await test_hand_flip()
+	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
+	quit(1 if failures > 0 else 0)
+
+
+# --- Hilfen ------------------------------------------------------------------
+
+func system_angular_momentum(b: Bottle) -> float:
+	var state := PhysicsServer2D.body_get_direct_state(b.get_rid())
+	var mb: float = b.mass
+	var cb: Vector2 = b.global_transform * BottleShape.DRY_COM
+	var mw: float = b.water.total_mass if b.coupled else 0.0
+	var c: Vector2 = (cb * mb + b.water.center_of_mass() * mw) / (mb + mw)
+	var l: float = b.angular_velocity / state.inverse_inertia + mb * WaterSim.cross(cb - c, b.linear_velocity)
+	if b.coupled:
+		l += b.water.angular_momentum_about(c)
+	return l
+
+
+func launch(b: Bottle, pos: Vector2, v: Vector2, w: float) -> void:
+	lab.game.new_attempt()
+	await lab.ticks(2)
+	b.reset_to(Transform2D(0.0, pos), v, w)
+	await lab.ticks(4)
+
+
+## Weltpunkt -> Fensterkoordinaten, wie sie ein echtes Maus-/Touch-Event hätte.
+func to_screen(world: Vector2) -> Vector2:
+	return root.get_final_transform() * (root.get_canvas_transform() * world)
+
+
+func water_local_com(b: Bottle) -> Vector2:
+	return b.global_transform.affine_inverse() * b.water.center_of_mass()
+
+
+# --- Tests -------------------------------------------------------------------
+
+func test_rest_all_levels() -> void:
+	print("Ruhe: Flasche bleibt in jedem Level am Start stehen")
+	for i in Levels.all().size():
+		await lab.start(i)
+		await lab.ticks(360)
+		var b: Bottle = lab.game.bottle
+		var drift: float = b.global_position.distance_to(Levels.START)
+		var wc := water_local_com(b)
+		var finite := true
+		for p in b.water.pos:
+			finite = finite and p.is_finite()
+		check("Level %d steht" % (i + 1), drift < 2.0 and absf(b.rotation) < 0.01 and lab.game.judge.state == LandingJudge.State.READY,
+			"Versatz %.2f px, Winkel %.4f" % [drift, b.rotation])
+		check("Level %d Wasser unten" % (i + 1), finite and wc.y > 35.0, "Wasser-Schwerpunkt lokal y = %.1f" % wc.y)
+
+
+func test_water_free_flight() -> void:
+	print("Wasser im freien Flug: keine Extra-Schwerkraft relativ zur Flasche")
+	await lab.start(0)
+	var b: Bottle = lab.game.bottle
+	await launch(b, Vector2(270, -3000), Vector2(0, -900), 0.0)
+	var before := water_local_com(b)
+	await lab.ticks(60)
+	var after := water_local_com(b)
+	check("Wasser bleibt liegen", before.distance_to(after) < 2.0, "Wasser-Schwerpunkt verschiebt sich um %.2f px" % before.distance_to(after))
+
+
+func test_angular_momentum() -> void:
+	print("Drehimpuls im freien Flug")
+	await lab.start(0)
+	var b: Bottle = lab.game.bottle
+	for coupled in [false, true]:
+		b.set_coupled(coupled)
+		await launch(b, Vector2(270, -3000), Vector2(0, -600), 8.0)
+		var l0 := system_angular_momentum(b)
+		await lab.ticks(60)
+		var l1 := system_angular_momentum(b)
+		var loss := 1.0 - l1 / l0
+		var limit := 0.001 if not coupled else 0.08
+		check("Kopplung %s: L erhalten" % ("an" if coupled else "aus"), absf(loss) < limit, "Verlust %.2f %% in 0,5 s" % (loss * 100.0))
+	b.set_coupled(true)
+
+
+func test_water_slows_spin() -> void:
+	print("Wasser bremst die Drehung (Kern der Vision)")
+	await lab.start(0)
+	var b: Bottle = lab.game.bottle
+	var w_end := {}
+	for coupled in [false, true]:
+		b.set_coupled(coupled)
+		await launch(b, Vector2(270, -3000), Vector2(0, -600), 8.0)
+		await lab.ticks(60)
+		w_end[coupled] = b.angular_velocity
+	b.set_coupled(true)
+	check("ω mit Wasser kleiner", w_end[true] < w_end[false] * 0.95, "ω nach 0,5 s: ohne %.2f, mit %.2f rad/s" % [w_end[false], w_end[true]])
+
+
+func test_grab_hold_and_shake() -> void:
+	print("Griff: halten, schütteln, nichts explodiert")
+	await lab.start(0)
+	var g = lab.game
+	var b: Bottle = g.bottle
+	var p: Vector2 = b.global_transform * Vector2(0, -62)
+	check("Griff am Hals", g.try_grab(-1, p))
+	var lift := p + Vector2(0, -300)
+	for i in 120:
+		g.move_pointer(p.lerp(lift, minf(1.0, i / 60.0)))
+		await physics_frame
+	await lab.ticks(240)
+	var sag: float = b.anchor_world().distance_to(lift)
+	check("Hängt ruhig unter dem Finger", sag < 8.0 and absf(b.angular_velocity) < 0.3, "Abstand %.1f px, ω %.2f" % [sag, b.angular_velocity])
+	var max_v := 0.0
+	var max_w := 0.0
+	for i in 240:
+		var jitter := Vector2(300.0 if (i / 12) % 2 == 0 else -300.0, 180.0 if (i / 18) % 2 == 0 else -180.0)
+		g.move_pointer(lift + jitter)
+		await physics_frame
+		max_v = maxf(max_v, b.linear_velocity.length())
+		max_w = maxf(max_w, absf(b.angular_velocity))
+	var finite := b.global_position.is_finite()
+	for q in b.water.pos:
+		finite = finite and q.is_finite()
+	check("Wildes Schütteln bleibt begrenzt", finite and max_v < 6000.0 and max_w < 60.0, "max v %.0f px/s, max ω %.1f rad/s" % [max_v, max_w])
+	g.release_pointer()
+
+
+func test_neck_vs_belly() -> void:
+	print("Griffposition verändert die Drehung")
+	var result := {}
+	for grab_y in [40.0, -62.0]:
+		await lab.start(0)
+		var g = lab.game
+		var b: Bottle = g.bottle
+		var p: Vector2 = b.global_transform * Vector2(0, grab_y)
+		g.try_grab(-1, p)
+		# Erst anheben, dann ruckartig zur Seite.
+		for i in 60:
+			g.move_pointer(p + Vector2(0, -4.0 * i))
+			await physics_frame
+		var top: Vector2 = p + Vector2(0, -240)
+		var max_w := 0.0
+		for i in 40:
+			g.move_pointer(top + Vector2(9.0 * i, 0))
+			await physics_frame
+			max_w = maxf(max_w, absf(b.angular_velocity))
+		result[grab_y] = max_w
+		g.release_pointer()
+	check("Am Hals mehr Drehung als am Gesamtschwerpunkt", result[-62.0] > 1.25 * result[40.0], "max ω Schwerpunkt %.2f, Hals %.2f rad/s" % [result[40.0], result[-62.0]])
+
+
+func test_input_events() -> void:
+	print("Echte Eingabe-Events durch den Viewport")
+	await lab.start(0)
+	var g = lab.game
+	var b: Bottle = g.bottle
+	var p: Vector2 = b.global_transform * Vector2(0, 30)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = to_screen(p)
+	Input.parse_input_event(down)
+	await lab.ticks(2)
+	check("Maus greift", g.judge.state == LandingJudge.State.HELD)
+	var move := InputEventMouseMotion.new()
+	move.position = to_screen(p + Vector2(0, -80))
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(move)
+	await lab.ticks(30)
+	check("Maus zieht", b.anchor_world().y < p.y - 50.0, "Griffpunkt %.0f px höher" % (p.y - b.anchor_world().y))
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = move.position
+	Input.parse_input_event(up)
+	await lab.ticks(2)
+	check("Maus lässt los", g.judge.state == LandingJudge.State.FLYING and not b.held)
+
+	await lab.start(0)
+	g = lab.game
+	b = g.bottle
+	p = b.global_transform * Vector2(0, 30)
+	var t0 := InputEventScreenTouch.new()
+	t0.index = 0
+	t0.pressed = true
+	t0.position = to_screen(p)
+	Input.parse_input_event(t0)
+	await lab.ticks(2)
+	check("Finger greift", g.judge.state == LandingJudge.State.HELD)
+	var t1 := InputEventScreenTouch.new()
+	t1.index = 1
+	t1.pressed = true
+	t1.position = to_screen(p + Vector2(0, -40))
+	Input.parse_input_event(t1)
+	var t1_up := InputEventScreenTouch.new()
+	t1_up.index = 1
+	t1_up.pressed = false
+	t1_up.position = t1.position
+	Input.parse_input_event(t1_up)
+	await lab.ticks(2)
+	check("Zweiter Finger stört nicht", g.judge.state == LandingJudge.State.HELD and b.held)
+	var t0_up := InputEventScreenTouch.new()
+	t0_up.index = 0
+	t0_up.pressed = false
+	t0_up.canceled = true
+	t0_up.position = to_screen(p)
+	Input.parse_input_event(t0_up)
+	await lab.ticks(2)
+	check("Touch-Abbruch lässt los", not b.held)
+	await lab.ticks(200)
+	var miss := InputEventMouseButton.new()
+	miss.button_index = MOUSE_BUTTON_LEFT
+	miss.pressed = true
+	miss.position = to_screen(Vector2(480, 200))
+	g.new_attempt()
+	await lab.ticks(2)
+	Input.parse_input_event(miss)
+	await lab.ticks(2)
+	check("Klick neben die Flasche greift nicht", g.judge.state == LandingJudge.State.READY)
+	var miss_up := miss.duplicate()
+	miss_up.pressed = false
+	Input.parse_input_event(miss_up)
+	await lab.ticks(2)
+
+
+func test_judge_basics() -> void:
+	print("Landewertung")
+	await lab.start(0)
+	var r = await lab.drop(Vector2(260, 780), 0.0, Vector2.ZERO, 0.0)
+	check("Abstellen ohne Flip zählt nicht", r.state == "FAIL" and r.reason == "Zu wenig Drehung", "%s / %s" % [r.state, r.reason])
+	r = await lab.drop(Vector2(260, 800), PI * 0.5, Vector2.ZERO, 0.0)
+	check("Seitlich liegend ist Fail", r.state == "FAIL" and r.reason == "Umgefallen", "%s / %s" % [r.state, r.reason])
+	r = await lab.drop(Vector2(260, 2400), 0.0, Vector2(0, 0), 0.0, 3.0)
+	check("Aus dem Bild ist Fail", r.state == "FAIL" and r.reason == "Aus dem Bild", "%s / %s" % [r.state, r.reason])
+	await lab.start(1)
+	r = await lab.drop(Vector2(200, 780), 0.0, Vector2.ZERO, 0.0)
+	check("Tisch-Level: Boden ist daneben", r.state == "FAIL" and r.reason == "Daneben", "%s / %s" % [r.state, r.reason])
+
+
+## Sucht in einem kleinen Raster von Abwurfzuständen mindestens einen Sieg.
+## Das prüft, dass jedes Level physikalisch lösbar ist – nicht, wie leicht es ist.
+func search_win(level: int, release_height: float, target: Vector2, taus: Array, wfs: Array, dxs: Array, turns := 1.0) -> Dictionary:
+	await lab.start(level)
+	var s := Levels.START + Vector2(0, -release_height)
+	var tried := 0
+	for tau: float in taus:
+		for wf: float in wfs:
+			for dx: float in dxs:
+				var v: Vector2 = (target + Vector2(dx, 0) - s - Vector2(0, 0.5 * 980.0 * tau * tau)) / tau
+				var w: float = TAU * turns / tau * wf
+				var r = await lab.drop(s, 0.0, v, w)
+				tried += 1
+				if r.state.contains("WIN"):
+					r["tried"] = tried
+					return r
+	return {"state": "FAIL", "tried": tried}
+
+
+func test_reachable_wins() -> void:
+	print("Jedes Level ist lösbar (Raster über Abwurfzustände)")
+	var taus := [1.0, 1.2, 1.4, 0.9, 1.1, 1.3]
+	var wfs := [1.1, 1.2, 1.0, 1.15, 1.05, 1.3]
+	var dxs := [-45.0, -30.0, -60.0, -15.0, 0.0]
+	var cases := [
+		[0, 250.0, Vector2(330, 795), taus, wfs, dxs, 1.0, "WIN"],
+		[1, 60.0, Vector2(415, 585), taus, wfs, dxs, 1.0, "WIN"],
+		[2, 60.0, Vector2(412, 645), taus, wfs, dxs, 1.0, "WIN"],
+		[3, 60.0, Vector2(390, 671), taus, wfs, dxs, 1.0, "WIN"],
+		[4, 60.0, Vector2(415, 585), taus, wfs, dxs, 1.0, "WIN"],
+		[0, 150.0, Vector2(330, 794), [0.7, 0.8, 0.6], [1.1, 1.2, 1.0, 1.15, 1.05], [-40.0, -30.0, -50.0, -20.0], 0.5, "MEGA_WIN"],
+	]
+	for c in cases:
+		var r = await search_win(c[0], c[1], c[2], c[3], c[4], c[5], c[6])
+		check("Level %d: %s erreichbar" % [c[0] + 1, c[7]], r.state == c[7], "%s nach %d Versuchen" % [r.state, r.tried])
+
+
+func test_hand_flip() -> void:
+	print("Ein Wurf aus der Hand dreht die Flasche ganz herum")
+	await lab.start(0)
+	var dir := Vector2.from_angle(deg_to_rad(-115))
+	var dir2 := Vector2.from_angle(deg_to_rad(-29))
+	var path := func(t: float) -> Vector2:
+		return dir * 1100.0 * minf(t, 0.16) + dir2 * 746.0 * maxf(0.0, t - 0.16)
+	var r = await lab.throw(Vector2(0, -34), path, 0.21)
+	check("Volle Umdrehung nach dem Loslassen", absf(r.rotation_deg) > 300.0 and r.airtime > 0.5, "Drehung %.0f°, Flugzeit %.2f s, %s" % [r.rotation_deg, r.airtime, r.state])

@@ -6,3 +6,4 @@ Wir bauen zuerst eine Sandbox, in der allein Greifen, Schwingen und Loslassen Sp
 - [Sandbox starten und testen](internal/SANDBOX.md) – Einrichtung für donfluxxo, Bedienung und erster Spieltest.
 - [Design-Changelog](design/CHANGELOG.md) – Änderungen am Entwurf und ihre Gründe.
 - [Progresslog](internal/PROGRESS_LOG.md) – Stand der Implementierung, Testergebnisse und nächste Arbeit.
+- [Claude-Variante](internal/CLAUDE_VARIANTE.md) – unabhängiger zweiter Aufschlag in `game_v-claude/` mit Landewertung und fünf Leveln, zum Vergleich mit der Sandbox.

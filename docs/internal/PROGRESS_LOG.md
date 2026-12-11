@@ -13,3 +13,12 @@
 - donfluxxo meldete, dass die Flasche vor dem ersten Griff aus dem Bild fiel. Im angelegten Godot-4.8-Projekt reproduziert. Bei der logischen Fensterhöhe von 648 px fiel die Flasche von y = 227 bis zum Boden bei y = 802. Dort hatte sie Kontakt, war aber außerhalb des Viewports.
 - Die Projektdatei enthält nun die vorgesehene Basisauflösung von 540 × 960. Das Desktopfenster startet mit 360 × 640. Die Flasche beginnt auf Bodenhöhe und Reset verwendet denselben Standplatz. [Projektstart](SANDBOX.md)
 - Regressionstest startet die konfigurierte Hauptszene und wartet vor dem ersten Griff drei simulierte Sekunden ohne Reset. In Godot 4.8 headless stand die Flasche dann mit zwei Kontaktpunkten sichtbar am Startplatz. Sandbox-Test mit simuliertem Maus-/Touchgriff sowie Wassertest bestanden. Visueller Spieltest im Editor und Hardware-Touch bleiben donfluxxo überlassen.
+
+## 2026-12-11 · Claude Code · Unabhängige Variante in `game_v-claude/`
+
+- donfluxxo wollte einen eigenen Aufschlag von Claude zur ganzen Vision, um ihn mit Codex' Sandbox zu vergleichen. Neues eigenständiges Godot-Projekt `game_v-claude/`, `game/` und der [gültige Entwurf](../design/GAME_DESIGN.md) blieben unverändert. Deshalb gibt es auch keinen Eintrag im Design-Changelog.
+- Umgesetzt: weicher Griff-Constraint, Wasserpartikel mit zweiseitiger Wandimpuls-Kopplung, Landewertung mit Anti-Cheese-Regel, fünf Level (Boden, Tisch, Hocker, Wippe, Tisch mit 15 %), HUD im Papier-Look. Ansatz, Unterschiede und alle Annahmen: [Claude-Variante](CLAUDE_VARIANTE.md).
+- Entscheidungen: Impuls nur aus der Relativgeschwindigkeit zur Wand, nicht aus Lagekorrekturen (sonst Explosion der leichten Flasche). Godots Standard-Dämpfung auf 0 gesetzt. Reset erzwingt den Zustand drei Ticks lang, weil der Kontaktlöser sonst alte Kontaktimpulse anwendet. Wippe mit Anschlägen statt `PinJoint2D`-Limit, das im Test nicht griff.
+- Tests: Godot 4.8 stable headless unter Linux, `tests/run_tests.gd` 36 von 36 bestanden. Desktop-Editor, echtes Touch, Mobilperformance und Wurfgefühl sind ungetestet.
+- Nächster Schritt: donfluxxo spielt beide Varianten an und entscheidet, ob zusammengeführt oder eine ausgewählt wird. Offene Tuningfragen stehen auf der Variantenseite.
+

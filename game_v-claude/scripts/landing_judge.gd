@@ -1,0 +1,126 @@
+class_name LandingJudge
+extends RefCounted
+## Bewertet einen Wurf: READY -> HELD -> FLYING -> WIN / MEGA_WIN / FAIL.
+## Kein Magnet, keine Aufrichthilfe: Der Judge schaut nur zu.
+
+enum State { READY, HELD, FLYING, WIN, MEGA_WIN, FAIL }
+
+## Startwerte aus dem Briefing, leicht gelockert, weil schwappendes Wasser die Flasche minimal bewegt.
+var upright_tolerance_deg := 12.0
+var rest_linear := 20.0
+var rest_angular := 0.35
+var hold_time := 0.7
+## Anti-Cheese: kurzer echter Flug und eine sichtbare Drehung, sonst wäre Abstellen ein Sieg.
+var min_airtime := 0.15
+var min_rotation_deg := 150.0
+var timeout := 7.0
+
+var state: State = State.READY
+var reason := ""
+var airtime := 0.0
+var total_rotation := 0.0
+var since_release := 0.0
+var _hold := 0.0
+var _rest := 0.0
+var _candidate_kind := State.WIN
+
+
+func reset() -> void:
+	state = State.READY
+	reason = ""
+
+
+func on_grab() -> void:
+	state = State.HELD
+	reason = ""
+
+
+func on_release() -> void:
+	state = State.FLYING
+	airtime = 0.0
+	total_rotation = 0.0
+	since_release = 0.0
+	_hold = 0.0
+	_rest = 0.0
+
+
+func is_result() -> bool:
+	return state == State.WIN or state == State.MEGA_WIN or state == State.FAIL
+
+
+## contacts: Array von {shape:int, target:bool, support_rotation:float, support_velocity:Vector2, support_angular:float}
+## rotation_step = tatsächliche Drehung seit dem letzten Tick (ungefiltert), für die Flip-Zählung.
+func update(dt: float, rotation: float, lin_vel: Vector2, ang_vel: float, rotation_step: float, contacts: Array, out_of_bounds: bool) -> void:
+	if state != State.FLYING:
+		return
+	since_release += dt
+	total_rotation += rotation_step
+	if contacts.is_empty():
+		airtime += dt
+	if out_of_bounds:
+		_finish(State.FAIL, "Aus dem Bild")
+		return
+	if since_release > timeout:
+		_finish(State.FAIL, "Zu lange unterwegs")
+		return
+
+	# Bezugsfläche: das berührte Ziel (z. B. die Wippe), sonst die Welt.
+	var support_rot := 0.0
+	var support_vel := Vector2.ZERO
+	var support_ang := 0.0
+	var on_bottom := false
+	var on_cap := false
+	var touches_other := false
+	for c in contacts:
+		if c.target:
+			support_rot = c.support_rotation
+			support_vel = c.support_velocity
+			support_ang = c.support_angular
+			if c.shape == BottleShape.SHAPE_BODY:
+				on_bottom = true
+			elif c.shape == BottleShape.SHAPE_CAP:
+				on_cap = true
+		else:
+			touches_other = true
+
+	var rel_lin := (lin_vel - support_vel).length()
+	var rel_ang := absf(ang_vel - support_ang)
+	var quiet := rel_lin < rest_linear and rel_ang < rest_angular and not contacts.is_empty()
+	var tilt := absf(angle_difference(support_rot, rotation))
+	var tol := deg_to_rad(upright_tolerance_deg)
+	var upright := tilt < tol
+	var inverted := tilt > PI - tol
+	var flipped := airtime >= min_airtime and absf(total_rotation) >= deg_to_rad(min_rotation_deg)
+
+	var candidate := false
+	if quiet and not touches_other:
+		if upright and on_bottom:
+			candidate = true
+			_candidate_kind = State.WIN
+		elif inverted and on_cap:
+			candidate = true
+			_candidate_kind = State.MEGA_WIN
+	if candidate and flipped:
+		_rest = 0.0
+		_hold += dt
+		if _hold >= hold_time:
+			_finish(_candidate_kind, "Auf dem Deckel!" if _candidate_kind == State.MEGA_WIN else "Steht!")
+		return
+	_hold = 0.0
+
+	if quiet:
+		_rest += dt
+		if _rest >= hold_time:
+			if candidate:
+				_finish(State.FAIL, "Zu wenig Drehung")
+			elif upright or inverted:
+				_finish(State.FAIL, "Daneben")
+			else:
+				_finish(State.FAIL, "Umgefallen")
+	else:
+		_rest = 0.0
+
+
+func _finish(result: State, text: String) -> void:
+	state = result
+	reason = text

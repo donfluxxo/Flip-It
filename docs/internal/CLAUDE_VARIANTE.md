@@ -1,0 +1,91 @@
+# Claude-Variante (`game_v-claude/`)
+
+Ein unabhängiger erster Aufschlag von Claude Code, wie sich die Vision umsetzen ließe. Er liegt bewusst neben Codex' Sandbox in `game/` und ändert dort nichts. So lassen sich beide Stände vergleichen und danach zusammenführen oder einer auswählen. Der [aktuell gültige Entwurf](../design/GAME_DESIGN.md) bleibt unverändert, bis donfluxxo entschieden hat.
+
+![Tisch-Level beim Start](assets/claude-variante/tisch_start.png) ![Griff mit eingeblendeten Messwerten](assets/claude-variante/griff_debug.png) ![Wippe nach einem Fehlwurf](assets/claude-variante/wippe_ergebnis.png)
+
+## Starten
+
+In Godot 4.8 im Projektmanager **Importieren** wählen und `game_v-claude/project.godot` öffnen, dann **F5**. Es ist ein eigenes Projekt mit eigenen Einstellungen (540 × 960, Hochformat, 120 Physikticks).
+
+- Flasche mit Maus oder Finger irgendwo greifen, schwingen, loslassen.
+- **◀ / ▶** wechselt das Level, **↺ Neu** setzt zurück. Nach einem Fail geht es nach 1,4 s automatisch weiter.
+- **?** blendet Messwerte, Griffpunkt, Schwerpunkt und Wasserpartikel ein und zeigt den Schalter **Wasser: an/aus** für den A/B-Vergleich.
+
+## Umfang
+
+Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Aufschlag für die ganze Vision. Deshalb ist der komplette Spielkreis drin, im Weekend-Umfang:
+
+| Bereich | Stand |
+| --- | --- |
+| Griff | Weicher Positions-Constraint am exakten Griffpunkt, Maus und Touch, zweiter Finger und Touch-Abbruch abgefangen |
+| Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter |
+| Wertung | READY → HELD → FLYING → WIN / MEGA WIN / FAIL mit Grund („Umgefallen“, „Daneben“, „Zu wenig Drehung“, „Aus dem Bild“, „Zu lange unterwegs“) |
+| Level | 1 Boden · 2 Tisch · 3 Hocker · 4 Wippe · 5 Tisch mit 15 % Wasser |
+| HUD | Level, Ziel, Versuche/Siege, Ergebnisbanner, wenige große Knöpfe |
+| Look | Papierfarbe, krumme Doodle-Konturen, Palette aus der Farbskizze |
+
+Nicht drin: Sound, Haptik, Speicherstände, Menüs, Export-Presets. Alle Level sind frei wählbar.
+
+## Technischer Ansatz und Unterschiede zu `game/`
+
+**Wasser mit echter Rückkopplung.** Die Partikel liegen in Weltkoordinaten und fallen wie alles andere. Nur die Flaschenwände halten sie. Trifft ein Partikel auf eine Wand, bekommt es einen Stoß, und die Flasche bekommt den Gegenstoß am Kontaktpunkt (mit reduzierter Masse, Partikel für Partikel). Daraus ergeben sich ohne Sonderregeln Schwerelosigkeit im freien Fall, das Nachschwappen beim Greifen, der Wasseraufprall beim Landen und die gebremste Drehung durch Drehimpulserhaltung. Godots Body trägt dabei nur die trockene Masse von 0,35. Ist die Kopplung aus, trägt der Body starr die ganze Masse von 1,0. `game/` nutzt stattdessen die Trägheitsnäherung `ω · I_vorher / I_jetzt` aus dem Briefing. Das Briefing nennt die Wandimpuls-Kopplung als spätere Ausbaustufe, hier ist sie direkt der Kern.
+
+**Griff ohne explizite Feder.** Statt `F = k·Δx + c·Δv` wird ein weicher Constraint wie ein Box2D-Maus-Joint gelöst (Frequenz 3,2 Hz, Dämpfung 0,55, Kraftlimit). Er bleibt auch bei langem Hebel am Hals stabil, weil er die effektive Masse am Griffpunkt mitrechnet. Die Steifigkeit bezieht sich auf die Gesamtmasse. So fühlen sich 15 % und 30 % Füllung gleich straff an.
+
+**Szenen im Code.** Bis auf `main.tscn` baut GDScript Flasche, Level und HUD zusammen. Das war ohne Editor schneller und leichter zu diffen. Level sind Daten in `levels.gd`. Wenn donfluxxo lieber im Editor arbeitet, lassen sich Flasche und Level später in `.tscn` überführen.
+
+| Datei | Aufgabe |
+| --- | --- |
+| `scripts/bottle.gd` | RigidBody2D, Griff-Constraint und Wasserkopplung in Teilschritten in `_integrate_forces` |
+| `scripts/water_sim.gd` | Partikel, Abstands-Constraints, Wandkontakt mit Impulsaustausch |
+| `scripts/landing_judge.gd` | Zustandsautomat und Bewertung, ohne Magnet oder Aufrichthilfe |
+| `scripts/game.gd` | Eingabe, Ablauf, Messung der Ruhe, Kontaktaufbereitung |
+| `scripts/levels.gd` | Leveldaten, Tisch, Hocker, Wippe |
+| `scripts/hud.gd`, `paint.gd`, `paint_shape.gd`, `bottle_shape.gd` | Oberfläche, Doodle-Linien, gemeinsame Geometrie und Farben |
+
+## Annahmen (beim Spieltest prüfen)
+
+Alles hier sind Startwerte ohne Spieltest:
+
+- **Anti-Cheese:** Ein Sieg braucht mindestens 0,15 s echte Flugzeit und 150° Drehung seit dem Loslassen. Sonst wird Abstellen zu „Zu wenig Drehung“.
+- **Ruhe:** 12° Toleranz, Relativtempo unter 20 px/s und 0,35 rad/s, 0,7 s lang. Gemessen wird die tatsächliche Bewegung zwischen zwei Ticks. Godots Geschwindigkeit enthält im Stand die Wasserlast, die der Kontaktlöser erst im nächsten Tick aufhebt. Kontaktaussetzer bis 8 Ticks werden überbrückt.
+- **Massen:** trocken 0,35, Wasser 0,65 bei 30 %. Schwerpunkt der leeren Flasche 8 px unter der Mitte.
+- **Wippe:** Das Gelenklimit von `PinJoint2D` griff im Test nicht. Deshalb begrenzen zwei Anschläge die Neigung auf etwa 12°. Ein Gegengewicht 30 px unter dem Drehpunkt lässt das Brett wackeln und sich wieder aufrichten. Ohne Gegengewicht kippte es mit jeder Flasche sofort zum Anschlag.
+- **Timeout** 7 s, Level werden bei jedem Versuch neu aufgebaut (Wippe startet waagerecht).
+- Godots Standard-Dämpfung ist im Projekt auf 0 gesetzt. Mit dem Standardwert 1,0 verlor schon die trockene Flasche im Flug in 0,6 s fast die Hälfte ihrer Drehung.
+
+## Tests
+
+Im Ordner `game_v-claude` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu Godot anpassen):
+
+```powershell
+& $godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
+```
+
+Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **36 von 36 bestanden**, ohne Fehler- oder Warnmeldungen:
+
+- Alle 5 Level: Flasche steht 3 s ruhig am Start (Versatz unter 0,3 px), Wasser liegt unten.
+- Freier Flug: Wasser verschiebt sich relativ zur Flasche um 1 px (keine Extra-Schwerkraft).
+- Drehimpuls im Flug: ohne Kopplung exakt erhalten, mit Kopplung 1,9 % Verlust in 0,5 s (Stoßverluste).
+- Wasser bremst die Drehung: Start 8 rad/s, nach 0,5 s ohne Wasser 8,00 und mit Wasser 7,22 rad/s.
+- Griff: hängt 3,3 px unter dem Finger, wildes Schütteln bleibt begrenzt (max. 1756 px/s, 37,6 rad/s).
+- Griff am Hals erzeugt beim gleichen Zug mehr Drehung als am Gesamtschwerpunkt (10,9 gegenüber 7,1 rad/s).
+- Echte Maus- und Touch-Events durch den Viewport: greifen, ziehen, loslassen, zweiter Finger, Touch-Abbruch, Klick daneben.
+- Wertung: Abstellen ohne Flip, Seitenlage, Aus dem Bild und Boden statt Tisch werden korrekt als Fail erkannt.
+- Lösbarkeit: In einem Raster von Abwurfzuständen fand sich für jedes Level ein WIN und auf dem Boden ein MEGA WIN.
+
+`tests/throw_search.gd` probiert zusätzlich zufällige Handwürfe mit echtem Griff. Auf dem Boden gelangen von 400 Zufallswürfen 2 stehend und 2 auf dem Deckel, auf dem Tisch 1 von 400. `tests/screenshot.gd` rendert die Bilder oben (braucht ein Display).
+
+**Nicht getestet:** Bedienung im Desktop-Editor, echtes Touch-Gerät, Bildrate auf dem Handy, subjektives Wurfgefühl. Die Lösbarkeitstests setzen Abwurfzustände direkt. Wie leicht ein Mensch sie mit der Hand trifft, zeigt erst der Spieltest.
+
+## Offene Punkte
+
+- Der Wassereffekt auf die Drehung ist mit etwa 10 % in 0,5 s eher schwach. Größter Hebel: Wassermasse und Wandreibung.
+- Mega Win war in der Zufallssuche ähnlich häufig wie ein normaler Sieg. Vielleicht sollte die Deckellandung strenger sein.
+- Landungen auf Hocker und Wippe sind eng. Ob das Herausforderung oder Frust ist, entscheidet der Spieltest.
+- Kein Sound, keine Speicherstände, keine Export-Presets.
+
+## Zum Vergleich mit `game/`
+
+Gute Vergleichspunkte: Griffgefühl (expliziter Feder-Dämpfer gegen weichen Constraint), sichtbares Wasser im Flug, Unterschied mit und ohne Kopplung, Stabilität beim wilden Schütteln. Beim Zusammenführen ließe sich zum Beispiel Codex' Sandbox-Struktur behalten und das Wassermodell oder Landewertung und Level von hier übernehmen.

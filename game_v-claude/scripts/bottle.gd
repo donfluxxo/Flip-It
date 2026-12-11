@@ -1,0 +1,256 @@
+class_name Bottle
+extends RigidBody2D
+## Die Flasche: Godot-RigidBody für Kollisionen + weicher Griff + gekoppeltes Wasser.
+##
+## Alles, was Flasche, Griff und Wasser miteinander austauschen, passiert in
+## _integrate_forces in kleinen Teilschritten, damit nichts zwischen zwei
+## Physikticks auseinanderläuft.
+
+@export_group("Masse")
+@export var dry_mass := 0.35
+## Wassermasse bei 30 % Füllung; andere Füllstände skalieren linear.
+@export var water_mass_at_30 := 0.65
+
+@export_group("Griff")
+## Eigenfrequenz des weichen Griffs in Hz (höher = straffer).
+@export var grab_frequency := 3.2
+## Dämpfungsgrad (1 = kritisch gedämpft, kleiner = mehr Nachschwingen).
+@export var grab_damping_ratio := 0.55
+## Obergrenze der Griffkraft, damit harte Rucke nicht explodieren.
+@export var max_grab_force := 14000.0
+## Zusätzliche Drehdämpfung nur während des Haltens (Hand dämpft das Pendeln).
+@export var held_angular_damp := 1.5
+
+@export_group("Simulation")
+@export var substeps := 2
+
+var coupled := true
+var water := WaterSim.new()
+var held := false
+var anchor_local := Vector2.ZERO
+var grab_target := Vector2.ZERO
+var grab_target_velocity := Vector2.ZERO
+## Kontakte des letzten Physikticks: Array von Dictionaries {shape, collider, point, collider_velocity}.
+var contacts: Array = []
+var debug_draw := false
+
+## Ticks, in denen der Reset-Zustand erzwungen wird. Mehr als einer, weil Godots Kontaktlöser
+## sonst gespeicherte Kontaktimpulse der alten Lage auf die neue anwendet.
+var _pending_reset := 0
+var _reset_xf := Transform2D.IDENTITY
+var _reset_v := Vector2.ZERO
+var _reset_w := 0.0
+var _outline_wobble: PackedVector2Array
+var _cap_wobble: PackedVector2Array
+
+
+func _init() -> void:
+	_add_shape(_convex(BottleShape.BODY))
+	_add_shape(_convex(Paint.rect_points(BottleShape.NECK)))
+	_add_shape(_convex(Paint.rect_points(BottleShape.CAP_RECT)))
+	contact_monitor = true
+	max_contacts_reported = 12
+	can_sleep = false
+	continuous_cd = RigidBody2D.CCD_MODE_CAST_SHAPE
+	center_of_mass_mode = RigidBody2D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = BottleShape.DRY_COM
+	var mat := PhysicsMaterial.new()
+	mat.friction = 0.8
+	mat.bounce = 0.05
+	physics_material_override = mat
+	_outline_wobble = Paint.wobble(BottleShape.SILHOUETTE, true, 0.9, 7)
+	_cap_wobble = Paint.wobble(Paint.rect_points(BottleShape.CAP_RECT), true, 0.7, 3, 8.0)
+	setup_water(0.30)
+
+
+func _convex(points: PackedVector2Array) -> ConvexPolygonShape2D:
+	var s := ConvexPolygonShape2D.new()
+	s.points = points
+	return s
+
+
+func _add_shape(shape: Shape2D) -> void:
+	var cs := CollisionShape2D.new()
+	cs.shape = shape
+	add_child(cs)
+
+
+func setup_water(fill: float) -> void:
+	water.setup(fill, water_mass_at_30)
+	_update_mass()
+	var xf := global_transform if is_inside_tree() else transform
+	water.place(xf, Vector2.ZERO, 0.0, xf * BottleShape.DRY_COM)
+
+
+func total_mass() -> float:
+	return dry_mass + water.total_mass
+
+
+func set_coupled(on: bool) -> void:
+	coupled = on
+	_update_mass()
+
+
+func _update_mass() -> void:
+	# Gekoppelt trägt Godots Body nur die trockene Masse; das Wasser wirkt über Wandimpulse.
+	# Entkoppelt ist das Wasser nur Optik und seine Masse steckt starr im Body.
+	mass = dry_mass if coupled else total_mass()
+
+
+## Setzt die Flasche beim nächsten Physiktick an xf zurück (Wasser unten).
+## v und w beschreiben das Gesamtsystem Flasche + Wasser: Es fliegt mit v und dreht sich
+## mit w um den gemeinsamen Schwerpunkt (für Tests und spätere Replays).
+func reset_to(xf: Transform2D, v := Vector2.ZERO, w := 0.0) -> void:
+	held = false
+	_pending_reset = 3
+	_reset_xf = xf
+	_reset_v = v
+	_reset_w = w
+	global_transform = xf
+	linear_velocity = _place_water_rigid(xf, v, w)
+	angular_velocity = w
+	contacts.clear()
+
+
+## Legt das Wasser unten in die Flasche, gibt allem eine gemeinsame Starrkörperbewegung
+## und liefert die passende Geschwindigkeit für Godots Body zurück.
+func _place_water_rigid(xf: Transform2D, v: Vector2, w: float) -> Vector2:
+	var com_body := xf * BottleShape.DRY_COM
+	water.place(xf, Vector2.ZERO, 0.0, com_body)
+	var c := com_body
+	if coupled:
+		c = (com_body * dry_mass + water.center_of_mass() * water.total_mass) / total_mass()
+	for i in water.count:
+		water.vel[i] = WaterSim.point_velocity(v, w, water.pos[i] - c)
+	return WaterSim.point_velocity(v, w, com_body - c)
+
+
+func hit_test(world_point: Vector2, tolerance: float = 14.0) -> bool:
+	return BottleShape.hit(global_transform.affine_inverse() * world_point, tolerance)
+
+
+func grab(world_point: Vector2) -> void:
+	held = true
+	anchor_local = global_transform.affine_inverse() * world_point
+	grab_target = world_point
+	grab_target_velocity = Vector2.ZERO
+	sleeping = false
+
+
+func release() -> void:
+	held = false
+
+
+func anchor_world() -> Vector2:
+	return global_transform * anchor_local
+
+
+func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
+	if _pending_reset > 0:
+		_pending_reset -= 1
+		state.transform = _reset_xf
+		state.linear_velocity = _place_water_rigid(_reset_xf, _reset_v, _reset_w)
+		state.angular_velocity = _reset_w
+		# Godot bewegt den Body nach diesem Callback noch um einen Tick weiter.
+		# Das Wasser muss mitgehen, sonst steht es im nächsten Tick versetzt in der Flasche.
+		for i in water.count:
+			water.vel[i] += state.total_gravity * state.step
+			water.pos[i] += water.vel[i] * state.step
+		contacts.clear()
+		return
+
+	var dt := state.step
+	var h := dt / substeps
+	var inv_m := state.inverse_mass
+	var inv_i := state.inverse_inertia
+	var v := state.linear_velocity
+	var w := state.angular_velocity
+	var rot := state.transform.get_rotation()
+	var com_local := BottleShape.DRY_COM
+	var com := state.transform * com_local
+	var g := state.total_gravity
+
+	# Griffsteifigkeit bezieht sich auf die Gesamtmasse, damit sich 15 % und 55 % gleich straff anfühlen.
+	var m_ref := total_mass()
+	var omega := TAU * grab_frequency
+	var k := m_ref * omega * omega
+	var c := 2.0 * m_ref * grab_damping_ratio * omega
+	var gamma := 1.0 / (h * (c + h * k))
+	var beta := h * k * gamma
+
+	for _s in substeps:
+		rot += w * h
+		com += v * h
+		var xf := Transform2D(rot, Vector2.ZERO)
+		xf.origin = com - xf.basis_xform(com_local)
+
+		if held:
+			# Weicher Positions-Constraint (wie ein Maus-Joint in Box2D) statt expliziter Feder:
+			# Steifigkeit/Dämpfung bleiben auch bei langem Hebel am Hals stabil.
+			var r := xf.basis_xform(anchor_local - com_local)
+			var anchor := com + r
+			var cdot := WaterSim.point_velocity(v, w, r) - grab_target_velocity
+			var err := anchor - grab_target
+			var k11 := inv_m + inv_i * r.y * r.y + gamma
+			var k12 := -inv_i * r.x * r.y
+			var k22 := inv_m + inv_i * r.x * r.x + gamma
+			var det := k11 * k22 - k12 * k12
+			var rhs := -(cdot + err * beta)
+			var impulse := Vector2((k22 * rhs.x - k12 * rhs.y) / det, (k11 * rhs.y - k12 * rhs.x) / det)
+			impulse = impulse.limit_length(max_grab_force * h)
+			v += impulse * inv_m
+			w += WaterSim.cross(r, impulse) * inv_i
+			w /= 1.0 + held_angular_damp * h
+
+		var body := {"v": v, "w": w, "inv_m": inv_m, "inv_i": inv_i, "com": com}
+		water.step(h, g, xf, body, coupled)
+		v = body.v
+		w = body.w
+
+	if not (v.is_finite() and is_finite(w)):
+		# Notbremse: sollte nie passieren. Lieber zurücksetzen als mit NaN weiterrechnen.
+		push_warning("Bottle: ungültige Geschwindigkeit, setze zurück")
+		v = Vector2.ZERO
+		w = 0.0
+		water.place(state.transform, v, w, state.transform * com_local)
+	state.linear_velocity = v
+	state.angular_velocity = w
+
+	contacts.clear()
+	for i in state.get_contact_count():
+		contacts.append({
+			"shape": state.get_contact_local_shape(i),
+			"collider": state.get_contact_collider_object(i),
+			"point": state.get_contact_collider_position(i),
+			"collider_velocity": state.get_contact_collider_velocity_at_position(i),
+		})
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	var inv := global_transform.affine_inverse()
+	# Flaschenkörper leicht durchscheinend, Wasser als überlappende Tropfen.
+	draw_colored_polygon(BottleShape.SILHOUETTE, Color(1, 1, 1, 0.55))
+	var blob := water.radius * 1.55
+	for p in water.pos:
+		draw_circle(inv * p, blob, BottleShape.WATER)
+	draw_polyline(_outline_wobble, BottleShape.OUTLINE, 3.0, true)
+	draw_colored_polygon(Paint.rect_points(BottleShape.CAP_RECT), BottleShape.CAP)
+	draw_polyline(_cap_wobble, BottleShape.OUTLINE, 3.0, true)
+	# Etikett-Strich für die Lesbarkeit der Drehung.
+	draw_line(Vector2(-28, 10), Vector2(28, 10), Color(BottleShape.OUTLINE, 0.35), 2.0)
+	draw_line(Vector2(-28, 40), Vector2(28, 40), Color(BottleShape.OUTLINE, 0.35), 2.0)
+
+	if debug_draw:
+		draw_circle(BottleShape.DRY_COM, 4.0, BottleShape.OUTLINE)
+		var wc := inv * water.center_of_mass()
+		draw_circle(wc, 4.0, Color("#3d7fa0"))
+		for p in water.pos:
+			draw_arc(inv * p, water.radius, 0, TAU, 10, Color(0.2, 0.4, 0.6, 0.6), 1.0)
+	if held:
+		draw_arc(anchor_local, 9.0, 0, TAU, 20, BottleShape.CAP, 3.0)
+		if debug_draw:
+			draw_line(anchor_local, inv * grab_target, Color(BottleShape.CAP, 0.8), 2.0)
