@@ -33,6 +33,8 @@ func _run() -> void:
 			return dir * speed * minf(t, t1) + dir2 * speed2 * maxf(0.0, t - t1)
 		var r = await lab.throw(Vector2(0, gy), path, t1 + ts)
 		counts[r.state] = counts.get(r.state, 0) + 1
+		if r.state == "FAIL":
+			counts[r.reason] = counts.get(r.reason, 0) + 1
 		if r.state != "FAIL":
 			print("#%d griff y=%.1f  %.0f px/s @ %.0f° für %.3f s, dann %.0f px/s @ %.0f° für %.3f s -> %s (%.0f°, Flug %.2f s)" % [
 				k, gy, speed, rad_to_deg(ang), t1, speed2, rad_to_deg(ang2), ts, r.state, r.rotation_deg, r.airtime])

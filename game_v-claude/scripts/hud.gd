@@ -55,7 +55,7 @@ func _ready() -> void:
 	banner_reason = _label(26)
 	banner_reason.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	banner_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	banner_reason.offset_top = 320
+	banner_reason.offset_top = 315
 	banner_reason.offset_left = 24
 	banner_reason.offset_right = -24
 	root.add_child(banner_reason)
@@ -81,7 +81,7 @@ func _ready() -> void:
 	coupling_button.visible = false
 	bar.add_child(coupling_button)
 	bar.add_child(_button("?", _toggle_debug))
-	show_result("", "")
+	show_result("", "", LandingJudge.State.READY)
 
 
 func _label(size: int) -> Label:
@@ -125,20 +125,28 @@ func set_level(index: int, total: int, def: Dictionary) -> void:
 	goal.text = def.goal
 
 
-func set_stats(attempts: int, wins: int, megas: int) -> void:
-	stats.text = "Versuche %d   ·   Stehend %d   ·   Deckel %d" % [attempts, wins, megas]
+func set_stats(attempts: int, wins: int, megas: int, aura: int) -> void:
+	stats.text = "Versuche %d  ·  Stehend %d  ·  Deckel %d\nAura %d  ·  %s" % [attempts, wins, megas, aura, Flavor.rank(aura)]
 
 
-func show_result(text: String, reason: String) -> void:
+func show_result(text: String, line: String, state: LandingJudge.State) -> void:
 	banner.text = text
-	banner_reason.text = reason
-	match text:
-		"WIN!":
+	banner_reason.text = line
+	match state:
+		LandingJudge.State.WIN:
 			banner.add_theme_color_override("font_color", Color("#3d7fa0"))
-		"MEGA WIN!":
+		LandingJudge.State.MEGA_WIN:
 			banner.add_theme_color_override("font_color", Color("#c2703a"))
 		_:
 			banner.add_theme_color_override("font_color", BottleShape.OUTLINE)
+	if text != "":
+		# Kurzer Pop, damit das Ergebnis "einschlägt".
+		banner.pivot_offset = banner.size * 0.5
+		banner.scale = Vector2(1.5, 1.5)
+		banner.rotation = deg_to_rad(-6.0 if state == LandingJudge.State.FAIL else 4.0)
+		var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(banner, "scale", Vector2.ONE, 0.35)
+		tw.parallel().tween_property(banner, "rotation", deg_to_rad(-2.0 if state == LandingJudge.State.FAIL else 0.0), 0.35)
 
 
 func set_debug_text(text: String) -> void:

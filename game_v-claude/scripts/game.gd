@@ -3,7 +3,10 @@ extends Node2D
 
 const NO_POINTER := -1000
 const MOUSE_POINTER := -1
-const FAIL_RESET_DELAY := 1.4
+const FAIL_RESET_DELAY := 1.6
+## Obergrenze für das Zeigertempo, das der Griff als Ziel übernimmt. Bremst wilde Wischer,
+## damit die Flasche nicht ständig aus dem Bild fliegt (Spieltest-Feedback 2026-12-11).
+@export var max_pointer_speed := 900.0
 
 var levels: Array = Levels.all()
 var level_index := 0
@@ -13,6 +16,11 @@ var hud: Hud
 var attempts := 0
 var wins := 0
 var megas := 0
+## Aura gilt für die ganze Sitzung über alle Level, Serie zählt Siege in Folge.
+var aura := 0
+var streak := 0
+var flavor := Flavor.new()
+var last_flavor := {}
 
 var _level_root: Node2D
 var _pointer := NO_POINTER
@@ -72,8 +80,8 @@ func new_attempt() -> void:
 	measured_velocity = Vector2.ZERO
 	measured_angular = 0.0
 	judge.reset()
-	hud.show_result("", "")
-	hud.set_stats(attempts, wins, megas)
+	hud.show_result("", "", LandingJudge.State.READY)
+	hud.set_stats(attempts, wins, megas, aura)
 
 
 ## Baut die Level-Physik neu, damit bewegliche Teile (Wippe) bei jedem Versuch gleich starten.
@@ -81,7 +89,7 @@ func _build_level() -> void:
 	for child in _level_root.get_children():
 		_level_root.remove_child(child)
 		child.queue_free()
-	Levels.build(levels[level_index], _level_root)
+	Levels.build(levels[level_index], _level_root, get_viewport_rect())
 
 
 # --- Eingabe -----------------------------------------------------------------
@@ -149,7 +157,7 @@ func release_pointer() -> void:
 	bottle.release()
 	attempts += 1
 	judge.on_release()
-	hud.set_stats(attempts, wins, megas)
+	hud.set_stats(attempts, wins, megas, aura)
 
 
 func _drop_pointer() -> void:
@@ -163,7 +171,7 @@ func _physics_process(delta: float) -> void:
 	if _pointer != NO_POINTER:
 		# Zeigergeschwindigkeit leicht geglättet; bleibt der Finger stehen, fällt sie auf 0.
 		var raw := (_pointer_pos - _pointer_prev) / delta
-		_pointer_vel = _pointer_vel.lerp(raw, 0.5)
+		_pointer_vel = _pointer_vel.lerp(raw, 0.5).limit_length(max_pointer_speed)
 		_pointer_prev = _pointer_pos
 		bottle.grab_target = _pointer_pos
 		bottle.grab_target_velocity = _pointer_vel
@@ -226,14 +234,18 @@ func _on_result() -> void:
 	match judge.state:
 		LandingJudge.State.WIN:
 			wins += 1
-			hud.show_result("WIN!", judge.reason + "  Tippe ↺ oder ▶")
+			streak += 1
 		LandingJudge.State.MEGA_WIN:
 			megas += 1
-			hud.show_result("MEGA WIN!", judge.reason + "  Tippe ↺ oder ▶")
+			streak += 1
 		_:
-			hud.show_result("FAIL", judge.reason)
+			streak = 0
 			_fail_timer = FAIL_RESET_DELAY
-	hud.set_stats(attempts, wins, megas)
+	last_flavor = flavor.for_result(judge.state, judge.reason, streak)
+	aura += last_flavor.aura
+	var hint := "Tippe ↺ oder ▶" if judge.state != LandingJudge.State.FAIL else judge.reason
+	hud.show_result(last_flavor.title, last_flavor.line + "\n" + hint, judge.state)
+	hud.set_stats(attempts, wins, megas, aura)
 
 
 func _process(_delta: float) -> void:

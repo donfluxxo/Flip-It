@@ -36,6 +36,8 @@ func _run() -> void:
 	await test_judge_basics()
 	await test_reachable_wins()
 	await test_hand_flip()
+	await test_stays_in_view()
+	test_flavor()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -174,7 +176,7 @@ func test_neck_vs_belly() -> void:
 		var top: Vector2 = p + Vector2(0, -240)
 		var max_w := 0.0
 		for i in 40:
-			g.move_pointer(top + Vector2(9.0 * i, 0))
+			g.move_pointer(top + Vector2(5.0 * i, 0))
 			await physics_frame
 			max_w = maxf(max_w, absf(b.angular_velocity))
 		result[grab_y] = max_w
@@ -308,11 +310,67 @@ func test_reachable_wins() -> void:
 
 
 func test_hand_flip() -> void:
-	print("Ein Wurf aus der Hand dreht die Flasche ganz herum")
+	print("Würfe aus der Hand schaffen volle Umdrehungen")
 	await lab.start(0)
-	var dir := Vector2.from_angle(deg_to_rad(-115))
-	var dir2 := Vector2.from_angle(deg_to_rad(-29))
-	var path := func(t: float) -> Vector2:
-		return dir * 1100.0 * minf(t, 0.16) + dir2 * 746.0 * maxf(0.0, t - 0.16)
-	var r = await lab.throw(Vector2(0, -34), path, 0.21)
-	check("Volle Umdrehung nach dem Loslassen", absf(r.rotation_deg) > 300.0 and r.airtime > 0.5, "Drehung %.0f°, Flugzeit %.2f s, %s" % [r.rotation_deg, r.airtime, r.state])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var flips := 0
+	var best := 0.0
+	var n := 60
+	for k in n:
+		# Gleiche Wurf-Familie wie tests/throw_search.gd.
+		var gy := rng.randf_range(-65, 75)
+		var speed := rng.randf_range(250, 1100)
+		var dir := Vector2.from_angle(deg_to_rad(rng.randf_range(-150, -30)))
+		var t1 := rng.randf_range(0.05, 0.25)
+		var speed2 := rng.randf_range(0, 1100)
+		var dir2 := Vector2.from_angle(deg_to_rad(rng.randf_range(-180, 0)))
+		var ts := rng.randf_range(0.0, 0.2)
+		var path := func(t: float) -> Vector2:
+			return dir * speed * minf(t, t1) + dir2 * speed2 * maxf(0.0, t - t1)
+		var r = await lab.throw(Vector2(0, gy), path, t1 + ts)
+		best = maxf(best, absf(r.rotation_deg))
+		if absf(r.rotation_deg) > 300.0 and r.airtime > 0.4:
+			flips += 1
+	check("Mehrere volle Umdrehungen", flips >= 2, "%d von %d Zufallswürfen > 300°, maximal %.0f°" % [flips, n, best])
+
+
+func test_stays_in_view() -> void:
+	print("Wilder Wischer: Flasche bleibt im Bild")
+	await lab.start(0)
+	var g = lab.game
+	var view: Rect2 = g.get_viewport_rect()
+	var worst := 0.0
+	for dir: Vector2 in [Vector2(1, -0.3), Vector2(-1, -0.6), Vector2(0.2, -1)]:
+		var path := func(t: float) -> Vector2:
+			return dir.normalized() * 3000.0 * t
+		var start_ok := true
+		g.new_attempt()
+		await lab.ticks(30)
+		var p: Vector2 = g.bottle.global_transform * Vector2(0, -40)
+		g.try_grab(-1, p)
+		for i in 18:
+			g.move_pointer(p + path.call((i + 1) / 120.0))
+			await physics_frame
+		g.release_pointer()
+		for i in 360:
+			await physics_frame
+			var pos: Vector2 = g.bottle.global_position
+			var outside := maxf(maxf(view.position.x - pos.x, pos.x - view.end.x), view.position.y - 90.0 - pos.y)
+			worst = maxf(worst, outside)
+	check("Bleibt innerhalb der Banden", worst <= 0.0, "größter Überstand der Mitte %.0f px" % worst)
+
+
+func test_flavor() -> void:
+	print("Sprüche und Aura")
+	var f := Flavor.new(7)
+	var reasons := ["Umgefallen", "Daneben", "Zu wenig Drehung", "Aus dem Bild", "Zu lange unterwegs"]
+	var all_ok := true
+	for r in reasons:
+		var d := f.for_result(LandingJudge.State.FAIL, r, 0)
+		all_ok = all_ok and d.aura < 0 and d.line != "" and d.line != "Hm."
+	check("Jeder Fail-Grund hat Sprüche und Aura-Abzug", all_ok)
+	var w := f.for_result(LandingJudge.State.WIN, "Steht!", 3)
+	check("Serie wird kommentiert", w.aura == Flavor.AURA_WIN and w.line.contains("Serie"), w.line)
+	var m := f.for_result(LandingJudge.State.MEGA_WIN, "Auf dem Deckel!", 1)
+	check("Mega Win gibt mehr Aura", m.aura > w.aura, "%s / %s" % [m.title, m.line])

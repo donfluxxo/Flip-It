@@ -22,3 +22,10 @@
 - Tests: Godot 4.8 stable headless unter Linux, `tests/run_tests.gd` 36 von 36 bestanden. Desktop-Editor, echtes Touch, Mobilperformance und Wurfgefühl sind ungetestet.
 - Nächster Schritt: donfluxxo spielt beide Varianten an und entscheidet, ob zusammengeführt oder eine ausgewählt wird. Offene Tuningfragen stehen auf der Variantenseite.
 
+## 2026-12-11 · Claude Code · Claude-Variante: weniger Schwung, mehr Witz
+
+- donfluxxos Feedback nach dem Anspielen: Die Flasche fliegt zu leicht aus dem Bild, und das Spiel darf witziger sein (zum Beispiel „-Aura“ bei Fail).
+- Schwung: Der Griff übernimmt höchstens 900 px/s Zeigertempo, das Kraftlimit sinkt von 14000 auf 9000. Unsichtbare Banden an den Seiten und knapp über dem Bild sind dazugekommen. Ein Abschneiden der Release-Geschwindigkeit habe ich verworfen, weil das Briefing keinen künstlichen Release-Eingriff will. Von 300 Zufallswürfen flogen vorher 36 % aus dem Bild, jetzt keiner. Die Siegquote auf dem Boden stieg von 1 % auf 3 %.
+- Witz: Aura-System mit Sprüchen in `game_v-claude/scripts/flavor.gd`, Rang im HUD, Pop-Animation des Banners. Details auf der [Variantenseite](CLAUDE_VARIANTE.md).
+- Tests: `run_tests.gd` 40 von 40 bestanden (Godot 4.8 headless). Ergänzt wurden der Banden-Test und der Spruch-Test. Der Handwurf-Test prüft jetzt mehrere Zufallswürfe statt eines festen Wurfs, weil feste Würfe nach Tuning-Änderungen nicht reproduzierbar bleiben. Wurfgefühl und echtes Touch prüft donfluxxo.
+
