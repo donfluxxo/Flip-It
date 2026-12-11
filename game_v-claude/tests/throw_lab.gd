@@ -13,10 +13,13 @@ func start(level := 0):
 	if game != null:
 		game.queue_free()
 		await tree.process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_save.cfg"))
 	game = load("res://scenes/main.tscn").instantiate()
+	game.save_path = "user://test_save.cfg"
+	game.show_menu_on_start = false
 	tree.root.add_child(game)
 	await tree.physics_frame
-	if level != 0:
+	if game.level_index != level:
 		game.load_level(level)
 	await ticks(30)
 	return game

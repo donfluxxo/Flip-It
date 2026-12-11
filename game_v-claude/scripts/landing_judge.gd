@@ -4,6 +4,15 @@ extends RefCounted
 ## Kein Magnet, keine Aufrichthilfe: Der Judge schaut nur zu.
 
 enum State { READY, HELD, FLYING, WIN, MEGA_WIN, FAIL }
+enum Difficulty { EASY, NORMAL, HARD }
+const DIFFICULTY_KEYS := ["easy", "normal", "hard"]
+const DIFFICULTY_NAMES := ["Leicht", "Normal", "Schwer"]
+## Pro Schwierigkeit: Kipptoleranz, Ruhezeit, Mindestflug, Aura-Faktor. Startwerte, Annahme.
+const DIFFICULTY_SETTINGS := [
+	{"tolerance": 18.0, "hold": 0.5, "airtime": 0.1, "aura": 0.5},
+	{"tolerance": 12.0, "hold": 0.7, "airtime": 0.15, "aura": 1.0},
+	{"tolerance": 7.0, "hold": 0.9, "airtime": 0.3, "aura": 1.5},
+]
 
 ## Startwerte aus dem Briefing, leicht gelockert, weil schwappendes Wasser die Flasche minimal bewegt.
 var upright_tolerance_deg := 12.0
@@ -23,6 +32,19 @@ var since_release := 0.0
 var _hold := 0.0
 var _rest := 0.0
 var _candidate_kind := State.WIN
+
+
+var difficulty: Difficulty = Difficulty.NORMAL
+var aura_factor := 1.0
+
+
+func set_difficulty(d: Difficulty) -> void:
+	difficulty = d
+	var cfg: Dictionary = DIFFICULTY_SETTINGS[d]
+	upright_tolerance_deg = cfg.tolerance
+	hold_time = cfg.hold
+	min_airtime = cfg.airtime
+	aura_factor = cfg.aura
 
 
 func reset() -> void:

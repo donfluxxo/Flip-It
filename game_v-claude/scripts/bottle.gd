@@ -226,6 +226,56 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 		})
 
 
+## Wasser als zusammenhängende Fläche: Kreise um die Partikel vereinigen, Lücken schließen
+## (erst aufblähen, dann schrumpfen) und auf den Innenraum zuschneiden. Lokale Koordinaten.
+func water_surface(inv: Transform2D) -> Array:
+	var blob := water.radius * 1.9
+	var merged: Array = []
+	for p in water.pos:
+		var c := _circle(inv * p, blob)
+		if merged.is_empty():
+			merged = [c]
+			continue
+		var next: Array = []
+		var acc := c
+		for poly in merged:
+			if Geometry2D.intersect_polygons(poly, acc).is_empty():
+				next.append(poly)
+			else:
+				var u := Geometry2D.merge_polygons(poly, acc)
+				acc = _largest(u)
+		next.append(acc)
+		merged = next
+	var out: Array = []
+	for poly in merged:
+		for grown in Geometry2D.offset_polygon(poly, 4.0, Geometry2D.JOIN_ROUND):
+			for shrunk in Geometry2D.offset_polygon(grown, -6.0, Geometry2D.JOIN_ROUND):
+				for clipped in Geometry2D.intersect_polygons(shrunk, BottleShape.INTERIOR):
+					if not Geometry2D.is_polygon_clockwise(clipped) and clipped.size() >= 3:
+						out.append(clipped)
+	return out
+
+
+static func _circle(c: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 12:
+		pts.append(c + Vector2.from_angle(TAU * i / 12.0) * r)
+	return pts
+
+
+static func _largest(polys: Array) -> PackedVector2Array:
+	var best: PackedVector2Array = polys[0]
+	var best_a := 0.0
+	for poly in polys:
+		if Geometry2D.is_polygon_clockwise(poly):
+			continue
+		var a := BottleShape.polygon_area(poly)
+		if a > best_a:
+			best_a = a
+			best = poly
+	return best
+
+
 func _process(_delta: float) -> void:
 	queue_redraw()
 
@@ -234,9 +284,13 @@ func _draw() -> void:
 	var inv := global_transform.affine_inverse()
 	# Flaschenkörper leicht durchscheinend, Wasser als überlappende Tropfen.
 	draw_colored_polygon(BottleShape.SILHOUETTE, Color(1, 1, 1, 0.55))
-	var blob := water.radius * 1.55
-	for p in water.pos:
-		draw_circle(inv * p, blob, BottleShape.WATER)
+	if debug_draw:
+		for p in water.pos:
+			draw_circle(inv * p, water.radius * 1.55, BottleShape.WATER)
+	else:
+		for poly in water_surface(inv):
+			draw_colored_polygon(poly, BottleShape.WATER)
+			draw_polyline(poly + PackedVector2Array([poly[0]]), BottleShape.WATER.darkened(0.25), 2.0, true)
 	draw_polyline(_outline_wobble, BottleShape.OUTLINE, 3.0, true)
 	draw_colored_polygon(Paint.rect_points(BottleShape.CAP_RECT), BottleShape.CAP)
 	draw_polyline(_cap_wobble, BottleShape.OUTLINE, 3.0, true)

@@ -36,3 +36,9 @@
 - Neu: Flip-Bonus. Im Flug wird jede volle Umdrehung eingeblendet (+1 FLIP!, +2 DOPPEL! …), mit steigendem Wackeln und Zoom über eine Effektkamera (`scripts/fx.gd`). Beim Landen gibt es ab zwei Flips Bonus-Aura. Details: [Variantenseite](CLAUDE_VARIANTE.md).
 - Tests: 47 von 47 bestanden. Der Banden-Test ist durch einen Test der Wischer-Bremse ersetzt, neu sind Flip-Bonus und Einblendung. Wie sich die Effekte anfühlen, prüft donfluxxo.
 
+## 2026-12-11 · Claude Code · Claude-Variante: Menü, Rekorde, Schwierigkeit, Wasserfläche
+
+- donfluxxo hat eine Ideensammlung geschickt und mich die Reihenfolge entscheiden lassen. Jetzt umgesetzt habe ich, was das Spiel sofort runder macht und klein bleibt: Titel und Menü, Rekorde pro Level und Schwierigkeit, einstellbare Schwierigkeit (nur Wertung, nicht Physik) und Wasser als geglättete Fläche wie in den Konzeptskizzen. Sound, weitere Level, umfallende Objekte und der Computer-wirft-Modus stehen mit Einordnung im [Ideen-Backlog](../design/IDEEN.md).
+- Neue Dateien: `scripts/menu.gd`, `scripts/save_data.gd`. Die Tests schreiben in eine eigene Speicherdatei und starten ohne Menü.
+- Tests: 56 von 56 bestanden (Godot 4.8 headless), dazu gerenderte Screenshots unter xvfb geprüft. Performance der Wasserfläche auf dem Handy ist ungemessen.
+

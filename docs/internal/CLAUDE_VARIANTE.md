@@ -2,7 +2,7 @@
 
 Ein unabhängiger erster Aufschlag von Claude Code, wie sich die Vision umsetzen ließe. Er liegt bewusst neben Codex' Sandbox in `game/` und ändert dort nichts. So lassen sich beide Stände vergleichen und danach zusammenführen oder einer auswählen. Der [aktuell gültige Entwurf](../design/GAME_DESIGN.md) bleibt unverändert, bis donfluxxo entschieden hat.
 
-![Tisch-Level beim Start](assets/claude-variante/tisch_start.png) ![Griff mit eingeblendeten Messwerten](assets/claude-variante/griff_debug.png) ![Fail mit Aura-Abzug](assets/claude-variante/fail_aura.png) ![Doppel-Flip im Flug](assets/claude-variante/flip_popup.png)
+![Tisch-Level beim Start](assets/claude-variante/tisch_start.png) ![Griff, Wasser als Fläche](assets/claude-variante/griff_debug.png) ![Titelbildschirm](assets/claude-variante/menu_title.png) ![Fail mit Aura-Abzug](assets/claude-variante/fail_aura.png) ![Doppel-Flip im Flug](assets/claude-variante/flip_popup.png)
 
 ## Starten
 
@@ -19,7 +19,9 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 | Bereich | Stand |
 | --- | --- |
 | Griff | Weicher Positions-Constraint am exakten Griffpunkt, Maus und Touch, zweiter Finger und Touch-Abbruch abgefangen |
-| Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter |
+| Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter. Gezeichnet als geglättete Fläche über den Partikeln |
+| Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Schwierigkeit Leicht/Normal/Schwer, Rekorde löschen. ☰ im HUD öffnet es |
+| Rekorde | Pro Level und Schwierigkeit: bester Einzelwurf in Aura, meiste Flips, Siege und Deckel. Gespeichert in `user://flip_it_claude.cfg`. „NEUER REKORD!“ beim Brechen |
 | Wertung | READY → HELD → FLYING → WIN / MEGA WIN / FAIL mit Grund („Umgefallen“, „Daneben“, „Zu wenig Drehung“, „Aus dem Bild“, „Zu lange unterwegs“) |
 | Level | 1 Boden · 2 Tisch · 3 Hocker · 4 Wippe · 5 Tisch mit 15 % Wasser |
 | HUD | Level, Ziel, Versuche/Siege, Aura-Stand mit Rang, Ergebnisbanner mit kurzem Pop, wenige große Knöpfe |
@@ -27,7 +29,7 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 | Flip-Bonus | Jede volle Umdrehung im Flug blendet „+1 FLIP!“, „+2 DOPPEL!“, „+3 TRIPLE!“ … ein, jedes Mal größer, röter und schiefer. Dazu wackelt und zoomt die Kamera kurz, steigend mit der Zahl. Landet der Wurf, gibt es ab zwei Flips Bonus-Aura (2 → +400, 3 → +1200, 4 → +2400) |
 | Look | Papierfarbe, krumme Doodle-Konturen, Palette aus der Farbskizze |
 
-Nicht drin: Sound, Haptik, Speicherstände, Menüs, Export-Presets. Alle Level sind frei wählbar.
+Nicht drin: Sound, Haptik, Export-Presets. Alle Level sind frei wählbar. Weitere Ideen und ihre Einordnung stehen im [Ideen-Backlog](../design/IDEEN.md).
 
 ## Technischer Ansatz und Unterschiede zu `game/`
 
@@ -56,6 +58,8 @@ Alles hier sind Startwerte ohne Spieltest:
 - **Wippe:** Das Gelenklimit von `PinJoint2D` griff im Test nicht. Deshalb begrenzen zwei Anschläge die Neigung auf etwa 12°. Ein Gegengewicht 30 px unter dem Drehpunkt lässt das Brett wackeln und sich wieder aufrichten. Ohne Gegengewicht kippte es mit jeder Flasche sofort zum Anschlag.
 - **Weniger Schwung** (Feedback nach dem ersten Anspielen): Der Griff übernimmt höchstens 750 px/s Zeigertempo und glättet es stärker (Faktor 0,25 pro Tick). Er ist etwas weicher (2,6 Hz, Dämpfung 0,7), und das Kraftlimit liegt bei 5000 statt 14000. Ein kurzer harter Wischer gibt jetzt etwa 600 px/s mit, egal ob der Finger mit 600 oder 3000 px/s wischt. Herausfliegen bleibt möglich. Banden habe ich auf donfluxxos Wunsch wieder entfernt. Die Siegquote der Zufallswürfe liegt wie vorher bei etwa 1 %, Landungen sind also nicht leichter geworden.
 - **Sprüche und Aura-Werte** in `scripts/flavor.gd`, Slang-Stand Ende 2026. Sie sind reine Texte und leicht austauschbar.
+- **Schwierigkeit** ändert nur die Wertung: Kipptoleranz 18°/12°/7°, Ruhezeit 0,5/0,7/0,9 s, Mindestflug 0,1/0,15/0,3 s, Aura-Faktor ×0,5/×1/×1,5.
+- **Wasserfläche:** Kreise um die Partikel werden vereinigt, geglättet und auf den Innenraum zugeschnitten. Das kostet etwa 1 ms pro Bild am Desktop. Auf dem Handy noch nicht gemessen.
 - **Timeout** 7 s, Level werden bei jedem Versuch neu aufgebaut (Wippe startet waagerecht).
 - Godots Standard-Dämpfung ist im Projekt auf 0 gesetzt. Mit dem Standardwert 1,0 verlor schon die trockene Flasche im Flug in 0,6 s fast die Hälfte ihrer Drehung.
 
@@ -67,7 +71,7 @@ Im Ordner `game_v-claude` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu G
 & $godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
 ```
 
-Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **47 von 47 bestanden** (Stand nach Schwung-Feedback und Flip-Bonus), ohne Fehler- oder Warnmeldungen:
+Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **56 von 56 bestanden** (Stand mit Menü, Rekorden und Wasserfläche), ohne Fehler- oder Warnmeldungen:
 
 - Alle 5 Level: Flasche steht 3 s ruhig am Start (Versatz unter 0,3 px), Wasser liegt unten.
 - Freier Flug: Wasser verschiebt sich relativ zur Flasche um 1 px (keine Extra-Schwerkraft).
@@ -78,6 +82,9 @@ Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **47 von 47 bestanden** (
 - Harter Wischer: 600 px/s Fingertempo ergeben 588 px/s Abwurftempo, 3000 px/s ergeben 610 px/s.
 - Aus der Hand: 8 von 60 Zufallswürfen drehen nach dem Loslassen mehr als 300°.
 - Flip-Zählung live und beim Landen, Bonusformel, Einblendung im Flug.
+- Rekorde: Speichern, Laden, nur Verbesserungen zählen, Schwierigkeiten getrennt.
+- Menü blockiert den Griff, Spielen lädt das gewählte Level, Schwer ist strenger als Leicht.
+- Wasserfläche: gezeichnete Fläche passt grob zur Füllmenge (2205 gegenüber 1881 px²).
 - Jeder Fail-Grund hat Sprüche und einen Aura-Abzug, Serien werden kommentiert.
 - Echte Maus- und Touch-Events durch den Viewport: greifen, ziehen, loslassen, zweiter Finger, Touch-Abbruch, Klick daneben.
 - Wertung: Abstellen ohne Flip, Seitenlage, Aus dem Bild und Boden statt Tisch werden korrekt als Fail erkannt.
@@ -92,7 +99,7 @@ Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **47 von 47 bestanden** (
 - Der Wassereffekt auf die Drehung ist mit etwa 10 % in 0,5 s eher schwach. Größter Hebel: Wassermasse und Wandreibung.
 - Mega Win war in der Zufallssuche ähnlich häufig wie ein normaler Sieg. Vielleicht sollte die Deckellandung strenger sein.
 - Landungen auf Hocker und Wippe sind eng. Ob das Herausforderung oder Frust ist, entscheidet der Spieltest.
-- Kein Sound, keine Speicherstände, keine Export-Presets.
+- Kein Sound, keine Export-Presets (siehe [Ideen-Backlog](../design/IDEEN.md)).
 
 ## Zum Vergleich mit `game/`
 

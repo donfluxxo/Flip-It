@@ -40,6 +40,9 @@ func _run() -> void:
 	test_flavor()
 	test_flip_bonus()
 	await test_flip_popups()
+	test_save_data()
+	await test_difficulty_and_menu()
+	test_water_surface()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -415,3 +418,49 @@ func test_flip_popups() -> void:
 			if c is Label and c.text.begins_with("+") and c.text.contains("!"):
 				popups = maxi(popups, int(c.text.substr(1, 1)))
 	check("Zählt Flips hoch und blendet ein", g._flips_shown >= 2 and popups >= 2, "Flips %d, höchste Einblendung +%d" % [g._flips_shown, popups])
+
+
+func test_save_data() -> void:
+	print("Rekorde")
+	var path := "user://test_records.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var sd := SaveData.new(path)
+	var first := sd.record_win(2, 1, 500, 1, false)
+	var worse := sd.record_win(2, 1, 300, 1, false)
+	var better := sd.record_win(2, 1, 1700, 3, false)
+	var reloaded := SaveData.new(path).best(2, 1)
+	check("Erster Sieg ist Rekord", first.has("throw"))
+	check("Schlechterer Wurf ist kein Rekord", worse.is_empty())
+	check("Besserer Wurf und mehr Flips sind Rekord", better.has("throw") and better.has("flips"))
+	check("Rekorde überleben Neustart", reloaded.best_throw == 1700 and reloaded.most_flips == 3 and reloaded.wins == 3, str(reloaded))
+	check("Schwierigkeiten getrennt", SaveData.new(path).best(2, 2).best_throw == 0)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func test_difficulty_and_menu() -> void:
+	print("Schwierigkeit und Menü")
+	var j := LandingJudge.new()
+	j.set_difficulty(LandingJudge.Difficulty.EASY)
+	var easy := j.upright_tolerance_deg
+	j.set_difficulty(LandingJudge.Difficulty.HARD)
+	check("Schwer ist strenger als Leicht", j.upright_tolerance_deg < easy and j.hold_time > 0.7, "%.0f° gegen %.0f°" % [j.upright_tolerance_deg, easy])
+	await lab.start(0)
+	var g = lab.game
+	g.open_menu()
+	var p: Vector2 = g.bottle.global_transform * Vector2(0, 30)
+	check("Offenes Menü blockiert den Griff", not g.try_grab(-1, p))
+	g._start_from_menu(1)
+	await lab.ticks(2)
+	check("Spielen aus dem Menü lädt das Level", not g.menu.visible and g.level_index == 1)
+	g.load_level(0)
+
+
+func test_water_surface() -> void:
+	print("Wasser als Fläche")
+	var b: Bottle = lab.game.bottle
+	var polys: Array = b.water_surface(b.global_transform.affine_inverse())
+	var area := 0.0
+	for poly in polys:
+		area += BottleShape.polygon_area(poly)
+	var expected := b.water.fill * BottleShape.polygon_area(BottleShape.INTERIOR)
+	check("Fläche passt grob zur Füllmenge", polys.size() >= 1 and absf(area - expected) < expected * 0.5, "%.0f px² gezeichnet, %.0f px² erwartet" % [area, expected])

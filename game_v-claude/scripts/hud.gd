@@ -7,6 +7,7 @@ signal prev_pressed
 signal next_pressed
 signal debug_toggled(on: bool)
 signal coupling_toggled(on: bool)
+signal menu_pressed
 
 var title: Label
 var goal: Label
@@ -25,7 +26,7 @@ func _ready() -> void:
 	root.name = "Root"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = _make_theme()
+	root.theme = make_theme()
 	add_child(root)
 
 	var top := VBoxContainer.new()
@@ -70,6 +71,7 @@ func _ready() -> void:
 	bar.add_theme_constant_override("separation", 10)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bar)
+	bar.add_child(_button("☰", menu_pressed.emit))
 	bar.add_child(_button("◀", prev_pressed.emit))
 	bar.add_child(_button("↺ Neu", reset_pressed.emit))
 	next_button = _button("▶", next_pressed.emit)
@@ -102,7 +104,7 @@ func _button(text: String, callback: Callable) -> Button:
 	return b
 
 
-func _make_theme() -> Theme:
+static func make_theme() -> Theme:
 	var t := Theme.new()
 	t.set_color("font_color", "Label", BottleShape.OUTLINE)
 	t.set_color("font_color", "Button", BottleShape.OUTLINE)
@@ -126,8 +128,18 @@ func set_level(index: int, total: int, def: Dictionary) -> void:
 	goal.text = def.goal
 
 
+var record_text := ""
+
+
 func set_stats(attempts: int, wins: int, megas: int, aura: int) -> void:
-	stats.text = "Versuche %d  ·  Stehend %d  ·  Deckel %d\nAura %d  ·  %s" % [attempts, wins, megas, aura, Flavor.rank(aura)]
+	stats.text = "Versuche %d  ·  Stehend %d  ·  Deckel %d\nAura %d  ·  %s%s" % [attempts, wins, megas, aura, Flavor.rank(aura), record_text]
+
+
+func set_record(best: Dictionary, difficulty_name: String) -> void:
+	if best.best_throw > 0:
+		record_text = "\nRekord (%s): +%d · %d Flips" % [difficulty_name, best.best_throw, best.most_flips]
+	else:
+		record_text = "\nNoch kein Rekord (%s)" % difficulty_name
 
 
 func show_result(text: String, line: String, state: LandingJudge.State) -> void:

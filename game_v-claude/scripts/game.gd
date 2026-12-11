@@ -44,6 +44,11 @@ var _contact_gap := 0
 var _debug := false
 var fx: Fx
 var _flips_shown := 0
+var save: SaveData
+var menu: Menu
+## Tests setzen das vor _ready, damit sie nicht in die echten Rekorde schreiben und ohne Menü starten.
+var save_path := ""
+var show_menu_on_start := true
 
 
 func _ready() -> void:
@@ -60,7 +65,44 @@ func _ready() -> void:
 	hud.next_pressed.connect(func(): load_level(posmod(level_index + 1, levels.size())))
 	hud.debug_toggled.connect(func(on): _debug = on; bottle.debug_draw = on)
 	hud.coupling_toggled.connect(func(on): bottle.set_coupled(on))
-	load_level(0)
+	hud.menu_pressed.connect(open_menu)
+	save = SaveData.new(save_path)
+	judge.set_difficulty(save.get_setting("difficulty", LandingJudge.Difficulty.NORMAL))
+	menu = Menu.new(levels, save)
+	menu.difficulty = judge.difficulty
+	add_child(menu)
+	menu.play_requested.connect(_start_from_menu)
+	menu.difficulty_changed.connect(_on_difficulty)
+	menu.reset_records_requested.connect(func(): save.clear(); save.set_setting("difficulty", judge.difficulty); _update_record())
+	load_level(int(save.get_setting("last_level", 0)) % levels.size())
+	if show_menu_on_start:
+		menu.open(level_index)
+	else:
+		menu.close()
+
+
+func open_menu() -> void:
+	_drop_pointer()
+	menu.open(level_index)
+
+
+func _start_from_menu(level: int) -> void:
+	menu.close()
+	if level != level_index:
+		load_level(level)
+	else:
+		new_attempt()
+
+
+func _on_difficulty(d: int) -> void:
+	judge.set_difficulty(d)
+	save.set_setting("difficulty", d)
+	_update_record()
+
+
+func _update_record() -> void:
+	hud.set_record(save.best(level_index, judge.difficulty), LandingJudge.DIFFICULTY_NAMES[judge.difficulty])
+	hud.set_stats(attempts, wins, megas, aura)
 
 
 func load_level(index: int) -> void:
@@ -71,6 +113,9 @@ func load_level(index: int) -> void:
 	wins = 0
 	megas = 0
 	hud.set_level(index, levels.size(), def)
+	if save != null:
+		save.set_setting("last_level", index)
+		_update_record()
 	new_attempt()
 
 
@@ -137,6 +182,8 @@ func _to_world(screen: Vector2) -> Vector2:
 
 ## Öffentlich, damit Tests ohne Eingabe-Events steuern können.
 func try_grab(id: int, world: Vector2) -> bool:
+	if menu != null and menu.visible:
+		return false
 	if judge.state != LandingJudge.State.READY:
 		if judge.is_result():
 			return false
@@ -257,6 +304,15 @@ func _on_result() -> void:
 			_fail_timer = FAIL_RESET_DELAY
 	var flips := judge.landed_flips() if judge.state != LandingJudge.State.FAIL else 0
 	last_flavor = flavor.for_result(judge.state, judge.reason, streak, flips)
+	if judge.aura_factor != 1.0:
+		last_flavor.aura = int(round(last_flavor.aura * judge.aura_factor))
+		last_flavor.title = ("+%d AURA" if last_flavor.aura > 0 else "%d AURA") % last_flavor.aura
+	if judge.state != LandingJudge.State.FAIL:
+		var broken := save.record_win(level_index, judge.difficulty, last_flavor.aura, flips, judge.state == LandingJudge.State.MEGA_WIN)
+		if broken.has("throw"):
+			last_flavor.line = "NEUER REKORD! " + last_flavor.line
+			fx.kick(4.0)
+		_update_record()
 	match judge.state:
 		LandingJudge.State.FAIL:
 			fx.kick(0.8)
