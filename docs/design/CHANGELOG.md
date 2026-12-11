@@ -7,3 +7,7 @@ Die [Sandbox-Beschreibung](GAME_DESIGN.md) hält die Auswahl aus den ursprüngli
 ## 2026-12-11 · Wurfweite und sichtbare Wasserfläche
 
 donfluxxo konnte die Flasche gut greifen, verlor sie bei schnellen Würfen aber leicht aus dem Blick. Das Zieltempo der Feder ist jetzt im schmalen Hochformat seitlich stärker begrenzt als vertikal. Die Simulation zeichnet Wasser standardmäßig als verformbare Fläche mit einer hellen Kante. Die Punkte sind über **Messwerte** für den Vergleich zugänglich. [Entwurf und Beispielbilder](GAME_DESIGN.md) · [Messungen](../internal/PROGRESS_LOG.md)
+
+## 2026-12-11 · Wurfweite beim Ausholen am langen Hebel
+
+donfluxxo meldete weiterhin zu weite Würfe. Die Feder begrenzt jetzt auch den Vorschub der Flaschenmitte und den Aufbau von Drehung während des Griffs. Für den nächsten Spieltest zeigt die Sandbox Höhe und seitliche Strecke nach der Landung an und holt seitlich oder unten verschwundene Flaschen selbst zurück. [Aktueller Entwurf](GAME_DESIGN.md)

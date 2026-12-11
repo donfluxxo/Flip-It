@@ -32,17 +32,17 @@ func _input(event: InputEvent) -> void:
 		_bottle.move_grab(_world_point(event.position))
 	elif event is InputEventScreenTouch and event.index == _owner:
 		if event.canceled or not event.pressed:
-			_bottle.end_grab()
+			_bottle.end_grab(not event.canceled)
 	elif _owner == MOUSE_POINTER and event is InputEventMouseMotion:
 		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_bottle.move_grab(_world_point(event.position))
 		else:
-			_bottle.end_grab()
+			_bottle.end_grab(false)
 	elif _owner == MOUSE_POINTER and event is InputEventMouseButton:
 		if event.button_index != MOUSE_BUTTON_LEFT:
 			return
 		if event.canceled or not event.pressed:
-			_bottle.end_grab()
+			_bottle.end_grab(not event.canceled)
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -66,4 +66,4 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
 			if _owner != NO_POINTER and is_instance_valid(_bottle):
-				_bottle.end_grab()
+				_bottle.end_grab(false)

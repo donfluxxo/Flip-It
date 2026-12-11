@@ -58,6 +58,8 @@ func _run() -> void:
 			"Beide A/B-Würfe beginnen mit gleicher Geschwindigkeit und Drehung.")
 	_check(absf(coupled_spin - rigid_spin) > 0.05, "Wasser verändert die Rotation im A/B-Wurf.")
 	await _fast_touch_throw()
+	await _swing_from_base()
+	await _recover_outside()
 	if failures == 0:
 		print("Sandbox-Test bestanden. Griff Bauch/Hals %.2f/%.2f rad/s, Flug Kopplung aus/an %.2f/%.2f rad/s."
 				% [belly_spin, neck_spin, rigid_spin, coupled_spin])
@@ -73,10 +75,7 @@ func _mouse_throw(grip: Vector2) -> float:
 	var peak_spin := 0.0
 	for tick in range(1, 10):
 		end = start + Vector2(5.0, -12.0) * tick
-		var motion := InputEventMouseMotion.new()
-		motion.position = end
-		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
-		root.push_input(motion, true)
+		_move_mouse(end)
 		await _ticks(1)
 		peak_spin = maxf(peak_spin, absf(bottle.angular_velocity))
 	release_velocity = bottle.linear_velocity
@@ -209,6 +208,63 @@ func _fast_touch_throw() -> void:
 	_check(bottle.contact_count > 0 and playfield.has_point(bottle.position),
 			"Der schnelle diagonale Wurf aus der Mitte landet im Hochformat-Spielfeld.")
 	print("Schneller Touchwurf mit %.0f px/s, Endposition x = %.0f px." % [release_speed, bottle.position.x])
+
+
+func _move_mouse(position: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = position
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	root.push_input(motion, true)
+
+
+func _swing_from_base() -> void:
+	await _settle()
+	var start := _on_bottle(Vector2(-23, 50))
+	var wrist := Vector2(260, 440)
+	_mouse_button(start, true)
+	for tick in range(1, 41):
+		_move_mouse(start.lerp(wrist, tick / 40.0))
+		await _ticks(1)
+	await _ticks(30)
+	var backswing := wrist + Vector2(-100, 30)
+	for tick in range(1, 19):
+		_move_mouse(wrist.lerp(backswing, tick / 18.0))
+		await _ticks(1)
+	var end := wrist + Vector2(30, -150)
+	for tick in range(1, 22):
+		_move_mouse(backswing.lerp(end, tick / 21.0))
+		await _ticks(1)
+	_check(bottle.held and bottle.contact_count == 0, "Griff am Boden holt frei aus.")
+	var release_x: float = bottle.position.x
+	_mouse_button(end, false)
+	var max_distance := 0.0
+	for tick in 240:
+		await _ticks(1)
+		max_distance = maxf(max_distance, absf(bottle.position.x - release_x))
+		if bottle.contact_count > 0:
+			break
+	_check(bottle.contact_count > 0 and max_distance < 300.0, "Auch am langen Hebel bleibt die Flugweite dosierbar.")
+	_check(absf(bottle.last_throw_distance - (bottle.position.x - release_x)) < 8.0 and bottle.last_throw_height > 5.0,
+			"Messwerte erfassen die Flugstrecke und Höhe bis zum ersten Kontakt.")
+
+
+func _recover_outside() -> void:
+	await _settle()
+	var previous_distance: float = bottle.last_throw_distance
+	_mouse_button(_on_bottle(BELLY), true)
+	_move_mouse(Vector2(-160, 450))
+	await _ticks(240)
+	_check(bottle.held and bottle.position.x < -90.0, "Ein gehaltener Griff außerhalb bleibt aktiv.")
+	_mouse_button(Vector2(-160, 450), false)
+	await _ticks(12)
+	_check(bottle.position.x < 0.0, "Kurzes Verlassen des Bildes unterbricht einen Wurf noch nicht.")
+	await _ticks(48)
+	_check(bottle.position.distance_to(start_position) < 3.0 and bottle.contact_count > 0,
+			"Eine vollständig verschwundene Flasche kehrt auf den Boden zurück.")
+	_check(is_equal_approx(previous_distance, bottle.last_throw_distance), "Rückkehr zählt nicht als Landekontakt.")
+	_touch(_on_bottle(BELLY), 7, true)
+	_check(bottle.held, "Nach der Rückkehr kann ein Finger sofort wieder greifen.")
+	_touch(_on_bottle(BELLY), 7, false)
 
 
 func _settle() -> void:

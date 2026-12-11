@@ -9,7 +9,16 @@ const WaterModel = preload("res://scripts/water_model.gd")
 @onready var coupling: Button = actions.get_node("Coupling")
 
 
+var _bottle_bounds := Rect2()
+var _outside_time := 0.0
+
+
 func _ready() -> void:
+	var hull: CollisionPolygon2D = bottle.get_node("Hull")
+	var cap: CollisionShape2D = bottle.get_node("Cap")
+	_bottle_bounds = cap.transform * cap.shape.get_rect()
+	for vertex in hull.polygon:
+		_bottle_bounds = _bottle_bounds.expand(hull.transform * vertex)
 	actions.get_node("Reset").pressed.connect(bottle.request_reset)
 	actions.get_node("Debug").toggled.connect(_set_debug)
 	coupling.toggled.connect(_set_coupling)
@@ -28,6 +37,19 @@ func _set_debug(enabled: bool) -> void:
 	$Bottle/Ink.show_measurements = enabled
 
 
+func _physics_process(delta: float) -> void:
+	var bounds := bottle.get_global_transform_with_canvas() * _bottle_bounds
+	var view := get_viewport_rect()
+	var outside := bounds.end.x < view.position.x or bounds.position.x > view.end.x or bounds.position.y > view.end.y
+	if bottle.held or not outside:
+		_outside_time = 0.0
+		return
+	_outside_time += delta
+	if _outside_time >= 0.4:
+		bottle.request_reset()
+		_outside_time = 0.0
+
+
 func _process(_delta: float) -> void:
 	if readout.visible:
 		var grip := "frei"
@@ -37,6 +59,8 @@ func _process(_delta: float) -> void:
 			grip, bottle.contact_count, bottle.linear_velocity.length(), bottle.angular_velocity,
 			WaterModel.FILL_FRACTION * 100.0, bottle.water.effective_inertia,
 		]
+		if bottle.last_throw_height >= 0.0:
+			readout.text += "\nLetzter Wurf   Δx %+.0f px   Höhe %.0f px" % [bottle.last_throw_distance, bottle.last_throw_height]
 
 
 func _draw() -> void:

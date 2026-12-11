@@ -21,6 +21,12 @@ var water := WaterModel.new()
 var held := false
 var anchor_local := Vector2.ZERO
 var contact_count := 0
+var last_throw_height := -1.0
+var last_throw_distance := 0.0
+
+var _measuring_throw := false
+var _release_position := Vector2.ZERO
+var _peak_y := 0.0
 
 var _spawn_transform: Transform2D
 var _reset_pending := false
@@ -39,6 +45,7 @@ func _ready() -> void:
 func begin_grab(world_point: Vector2) -> bool:
 	if held or _reset_pending or not _contains_world_point(world_point):
 		return false
+	_measuring_throw = false
 	held = true
 	anchor_local = to_local(world_point)
 	_pointer_world = world_point
@@ -66,14 +73,18 @@ func move_grab(world_point: Vector2) -> void:
 		_pointer_world = world_point
 
 
-func end_grab() -> void:
+func end_grab(released := true) -> void:
 	if held:
 		held = false
+		_measuring_throw = released and contact_count == 0
+		_release_position = global_position
+		_peak_y = _release_position.y
 		grab_ended.emit()
 
 
 func request_reset() -> void:
-	end_grab()
+	end_grab(false)
+	_measuring_throw = false
 	_reset_pending = true
 	sleeping = false
 
@@ -90,6 +101,12 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 		return
 
 	contact_count = state.get_contact_count()
+	if _measuring_throw:
+		_peak_y = minf(_peak_y, state.transform.origin.y)
+		if contact_count > 0:
+			last_throw_height = _release_position.y - _peak_y
+			last_throw_distance = state.transform.origin.x - _release_position.x
+			_measuring_throw = false
 	if held:
 		_apply_grab_force(state)
 	water.step(state.step, state.transform, state.linear_velocity, state.angular_velocity,
@@ -132,7 +149,8 @@ func _apply_grab_force(state: PhysicsDirectBodyState2D) -> void:
 	if state.inverse_inertia > 0.0:
 		var torque := arm.cross(force)
 		var next_spin := state.angular_velocity + torque * dt * state.inverse_inertia
-		var bounded_spin := clampf(next_spin, -max_grab_spin, max_grab_spin)
+		var spin_limit := maxf(max_grab_spin, absf(state.angular_velocity))
+		var bounded_spin := clampf(next_spin, -spin_limit, spin_limit)
 		state.apply_torque((bounded_spin - state.angular_velocity) / (dt * state.inverse_inertia))
 
 

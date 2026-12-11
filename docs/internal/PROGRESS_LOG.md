@@ -24,3 +24,15 @@
 
 - Die Flaschenfüllung erhält die 24 lokalen Samplepositionen aus dem vorhandenen Wassermodell. Ein CanvasItem-Shader zeichnet die geglättete Dichtekontur innerhalb des Flaschenbauchs. **Messwerte** legt die Samplepositionen darüber. [Aufnahmen aus der Sandbox](../design/GAME_DESIGN.md)
 - Im Compatibility-Renderer von Godot 4.8 auf der Desktop-Radeon wurden Ruhe, Ausholen und freier Flug direkt aus der Szene gerendert und als Bilder geprüft. In allen drei Aufnahmen lag die blaue Fläche im Innenraum. Ihr sichtbarer Schwerpunkt lag jeweils weniger als 1,4 px vom Mittelwert der Samples entfernt. Ein frischer Projektimport sowie Wasser- und Szenentest bestanden. Leistung, Lesbarkeit und Griffgefühl auf dem echten Mobilgerät sind offen.
+
+## 2026-12-11 · Codex · Zweite Abstimmung der Wurfweite
+
+- donfluxxo meldete weiterhin zu viel Schwung. Beim Ausholen mit Griff am unteren Rand konnte die Flaschenmitte das Tempo des Ankers deutlich überschreiten. Federkraft und Drehmoment werden jetzt getrennt dosiert. [Parameter und Mechanik](../design/GAME_DESIGN.md)
+- Vergleich in Godot 4.8 bei 60 Hz. Bei der gleichen Bewegung am unteren Rand sank die seitliche Flugstrecke nach dem Loslassen von 1.108 auf 231 logische Pixel. Ein steiler Zug am Bauch stieg über dem Loslasspunkt 207 statt 375 px. Beim sanften Zug blieb die Steighöhe bei 26 px. Beim Ausholen am Hals mit 14 Ticks Gegenbewegung gelangen 1,25 freie Umdrehungen.
+- Neun Kombinationen aus drei Griffpunkten und drei Ausholgeschwindigkeiten getestet. Alle neun erreichten beim ersten Bodenkontakt das 540 px breite Spielfeld. Der neue Szenentest prüft den langen Hebel direkt und begrenzt den maximalen Weg auch vor dem ersten Kontakt.
+
+## 2026-12-11 · Codex · Wiederholen und Vergleichen in der Sandbox
+
+- Unter **Messwerte** bleiben seitliche Strecke und Höhe des letzten abgeschlossenen Wurfs stehen. Abbruch, erneutes Greifen und Reset beenden eine laufende Messung. Nach 0,4 s vollständig außerhalb des seitlichen oder unteren Bildrandes kehrt eine freie Flasche an den Start zurück. Hohe Würfe und gehaltene Flaschen bleiben spielbar.
+- Headless geprüft mit Maus und synthetischem Touch, einschließlich Halten außerhalb, Loslassen, Rückkehr und erneutem Touchgriff. Wasser- und Szenentest bestanden. Daumenkomfort am echten Gerät bleibt offen.
+- Der gemeinsame Desktop-Ordner wechselte während der Arbeit auf Claudes Branch. Ausgangspunkt für die Ergänzungen ist main bei `e044533`, die weitere Übergabe liegt im separaten Arbeitsverzeichnis `codex/wurfkontrolle`. [Testablauf](SANDBOX.md)
