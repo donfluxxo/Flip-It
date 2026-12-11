@@ -35,6 +35,29 @@ const FAIL := {
 	"Zu lange unterwegs": [-50, ["Bro denkt noch nach.", "Die Flasche lädt noch.", "Entscheid dich mal."]],
 }
 
+## Bonus ab dem zweiten Flip, wächst quadratisch: 2 -> 400, 3 -> 1200, 4 -> 2400 ...
+const FLIP_BONUS := 400
+const FLIP_NAMES := ["", "Flip", "Doppel-Flip", "Triple-Flip", "Quad-Flip", "Penta-Flip"]
+## Einblendung im Flug, je Anzahl Flips.
+const FLIP_CALLS := ["", "FLIP!", "DOPPEL!", "TRIPLE!", "QUAD!!", "UNREAL!!", "ILLEGAL!!!"]
+
+
+static func flip_bonus(flips: int) -> int:
+	if flips < 2:
+		return 0
+	return FLIP_BONUS * flips * (flips - 1) / 2
+
+
+static func flip_name(flips: int) -> String:
+	if flips < FLIP_NAMES.size():
+		return FLIP_NAMES[flips]
+	return "%d-fach-Flip" % flips
+
+
+static func flip_call(flips: int) -> String:
+	return FLIP_CALLS[mini(flips, FLIP_CALLS.size() - 1)]
+
+
 const STREAK_LINES := {
 	3: "3er-Serie. Locked in.",
 	5: "5er-Serie. Unaufhaltsam.",
@@ -53,7 +76,7 @@ func _init(seed_value := 0) -> void:
 
 
 ## Liefert {title, line, aura} für ein Ergebnis. streak = Siege in Folge inklusive diesem.
-func for_result(state: LandingJudge.State, reason: String, streak: int) -> Dictionary:
+func for_result(state: LandingJudge.State, reason: String, streak: int, flips := 1) -> Dictionary:
 	var aura := 0
 	var title := ""
 	var line := ""
@@ -73,7 +96,14 @@ func for_result(state: LandingJudge.State, reason: String, streak: int) -> Dicti
 			line = _pick(entry[1])
 	if state != LandingJudge.State.FAIL and STREAK_LINES.has(streak):
 		line = STREAK_LINES[streak]
-	return {"title": title, "line": line, "aura": aura}
+	var bonus := 0
+	if state != LandingJudge.State.FAIL:
+		bonus = flip_bonus(flips)
+		if bonus > 0:
+			aura += bonus
+			title = "+%d AURA" % aura
+			line = "%s! +%d Bonus. %s" % [flip_name(flips), bonus, line]
+	return {"title": title, "line": line, "aura": aura, "bonus": bonus}
 
 
 func _pick(lines: Array) -> String:

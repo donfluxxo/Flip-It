@@ -29,3 +29,10 @@
 - Witz: Aura-System mit Sprüchen in `game_v-claude/scripts/flavor.gd`, Rang im HUD, Pop-Animation des Banners. Details auf der [Variantenseite](CLAUDE_VARIANTE.md).
 - Tests: `run_tests.gd` 40 von 40 bestanden (Godot 4.8 headless). Ergänzt wurden der Banden-Test und der Spruch-Test. Der Handwurf-Test prüft jetzt mehrere Zufallswürfe statt eines festen Wurfs, weil feste Würfe nach Tuning-Änderungen nicht reproduzierbar bleiben. Wurfgefühl und echtes Touch prüft donfluxxo.
 
+## 2026-12-11 · Claude Code · Claude-Variante: Flip-Bonus, Schwung neu abgestimmt
+
+- Korrektur zum Eintrag davor: donfluxxo will keine Banden. Die Flasche darf aus dem Bild fliegen. Er will nur weniger mitgegebenen Schwung und weniger Empfindlichkeit, aber keine leichteren Landungen (er hatte alle Level nach einigen Versuchen geschafft). Die Banden sind entfernt.
+- Schwung: Kraftlimit 5000, Zeigertempo höchstens 750 px/s mit stärkerer Glättung, Griff 2,6 Hz und Dämpfung 0,7. Harte Wischer geben jetzt etwa 600 px/s mit, egal wie schnell der Finger ist. Die Zufallswurf-Siegquote liegt mit etwa 1 % wieder auf dem Ausgangsniveau.
+- Neu: Flip-Bonus. Im Flug wird jede volle Umdrehung eingeblendet (+1 FLIP!, +2 DOPPEL! …), mit steigendem Wackeln und Zoom über eine Effektkamera (`scripts/fx.gd`). Beim Landen gibt es ab zwei Flips Bonus-Aura. Details: [Variantenseite](CLAUDE_VARIANTE.md).
+- Tests: 47 von 47 bestanden. Der Banden-Test ist durch einen Test der Wischer-Bremse ersetzt, neu sind Flip-Bonus und Einblendung. Wie sich die Effekte anfühlen, prüft donfluxxo.
+

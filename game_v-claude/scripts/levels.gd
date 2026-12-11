@@ -21,9 +21,7 @@ static func all() -> Array:
 
 
 ## Baut die Level-Physik unter parent. Ziel-Körper tragen meta "target" = true.
-## view = sichtbarer Bereich. Unsichtbare Banden an den Seiten und oben halten die Flasche im Bild.
-static func build(def: Dictionary, parent: Node2D, view := Rect2(0, 0, 540, 960)) -> void:
-	_build_bounds(parent, view)
+static func build(def: Dictionary, parent: Node2D) -> void:
 	var floor_is_target: bool = def.props.is_empty()
 	var floor_body := _static_rect(Rect2(-600, FLOOR_Y, 1800, 1200), floor_is_target)
 	floor_body.add_child(PaintShape.new().setup(Paint.rect_points(Rect2(-600, FLOOR_Y, 1800, 1200)), Color("#efe4cf"), 11))
@@ -36,24 +34,6 @@ static func build(def: Dictionary, parent: Node2D, view := Rect2(0, 0, 540, 960)
 				_build_table(parent, prop, seed_value)
 			"seesaw":
 				_build_seesaw(parent, prop, seed_value)
-
-
-static func _build_bounds(parent: Node2D, view: Rect2) -> void:
-	var t := 200.0
-	var ceiling_y := view.position.y - 80.0  # etwas Luft nach oben, die Flasche ragt dann kurz aus dem Bild
-	var rects := [
-		Rect2(view.position.x - t, ceiling_y - 2000.0, t, 4000.0),
-		Rect2(view.end.x, ceiling_y - 2000.0, t, 4000.0),
-		Rect2(view.position.x - t, ceiling_y - t, view.size.x + 2.0 * t, t),
-	]
-	for r in rects:
-		var wall := _static_rect(r, false)
-		var mat := PhysicsMaterial.new()
-		mat.friction = 0.2
-		mat.bounce = 0.35
-		wall.physics_material_override = mat
-		wall.set_meta("bounds", true)
-		parent.add_child(wall)
 
 
 static func _static_rect(r: Rect2, is_target: bool) -> StaticBody2D:

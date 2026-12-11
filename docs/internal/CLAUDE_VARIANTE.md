@@ -2,7 +2,7 @@
 
 Ein unabhängiger erster Aufschlag von Claude Code, wie sich die Vision umsetzen ließe. Er liegt bewusst neben Codex' Sandbox in `game/` und ändert dort nichts. So lassen sich beide Stände vergleichen und danach zusammenführen oder einer auswählen. Der [aktuell gültige Entwurf](../design/GAME_DESIGN.md) bleibt unverändert, bis donfluxxo entschieden hat.
 
-![Tisch-Level beim Start](assets/claude-variante/tisch_start.png) ![Griff mit eingeblendeten Messwerten](assets/claude-variante/griff_debug.png) ![Fail mit Aura-Abzug](assets/claude-variante/fail_aura.png)
+![Tisch-Level beim Start](assets/claude-variante/tisch_start.png) ![Griff mit eingeblendeten Messwerten](assets/claude-variante/griff_debug.png) ![Fail mit Aura-Abzug](assets/claude-variante/fail_aura.png) ![Doppel-Flip im Flug](assets/claude-variante/flip_popup.png)
 
 ## Starten
 
@@ -24,7 +24,7 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 | Level | 1 Boden · 2 Tisch · 3 Hocker · 4 Wippe · 5 Tisch mit 15 % Wasser |
 | HUD | Level, Ziel, Versuche/Siege, Aura-Stand mit Rang, Ergebnisbanner mit kurzem Pop, wenige große Knöpfe |
 | Witz | Aura statt Punkte: +500 für Stehen, +2000 für den Deckel, Abzug je nach Fail-Grund. Dazu ein zufälliger Spruch („Skill Issue.“, „Bro ist cooked.“, „Absolute Cinema.“) und Kommentare zu Serien. Ränge von NPC bis Final Boss |
-| Spielfeld | Unsichtbare Banden links, rechts und knapp über dem Bild, die Flasche prallt dort ab |
+| Flip-Bonus | Jede volle Umdrehung im Flug blendet „+1 FLIP!“, „+2 DOPPEL!“, „+3 TRIPLE!“ … ein, jedes Mal größer, röter und schiefer. Dazu wackelt und zoomt die Kamera kurz, steigend mit der Zahl. Landet der Wurf, gibt es ab zwei Flips Bonus-Aura (2 → +400, 3 → +1200, 4 → +2400) |
 | Look | Papierfarbe, krumme Doodle-Konturen, Palette aus der Farbskizze |
 
 Nicht drin: Sound, Haptik, Speicherstände, Menüs, Export-Presets. Alle Level sind frei wählbar.
@@ -54,7 +54,7 @@ Alles hier sind Startwerte ohne Spieltest:
 - **Ruhe:** 12° Toleranz, Relativtempo unter 20 px/s und 0,35 rad/s, 0,7 s lang. Gemessen wird die tatsächliche Bewegung zwischen zwei Ticks. Godots Geschwindigkeit enthält im Stand die Wasserlast, die der Kontaktlöser erst im nächsten Tick aufhebt. Kontaktaussetzer bis 8 Ticks werden überbrückt.
 - **Massen:** trocken 0,35, Wasser 0,65 bei 30 %. Schwerpunkt der leeren Flasche 8 px unter der Mitte.
 - **Wippe:** Das Gelenklimit von `PinJoint2D` griff im Test nicht. Deshalb begrenzen zwei Anschläge die Neigung auf etwa 12°. Ein Gegengewicht 30 px unter dem Drehpunkt lässt das Brett wackeln und sich wieder aufrichten. Ohne Gegengewicht kippte es mit jeder Flasche sofort zum Anschlag.
-- **Weniger Schwung** (Feedback nach dem ersten Anspielen): Der Griff übernimmt höchstens 900 px/s Zeigertempo, und das Kraftlimit liegt bei 9000 statt 14000. Dazu kommen Banden mit etwas Abprall. Vorher flogen 36 % von 300 Zufallswürfen aus dem Bild, jetzt keiner. Banden machen auch Bandenwürfe möglich.
+- **Weniger Schwung** (Feedback nach dem ersten Anspielen): Der Griff übernimmt höchstens 750 px/s Zeigertempo und glättet es stärker (Faktor 0,25 pro Tick). Er ist etwas weicher (2,6 Hz, Dämpfung 0,7), und das Kraftlimit liegt bei 5000 statt 14000. Ein kurzer harter Wischer gibt jetzt etwa 600 px/s mit, egal ob der Finger mit 600 oder 3000 px/s wischt. Herausfliegen bleibt möglich. Banden habe ich auf donfluxxos Wunsch wieder entfernt. Die Siegquote der Zufallswürfe liegt wie vorher bei etwa 1 %, Landungen sind also nicht leichter geworden.
 - **Sprüche und Aura-Werte** in `scripts/flavor.gd`, Slang-Stand Ende 2026. Sie sind reine Texte und leicht austauschbar.
 - **Timeout** 7 s, Level werden bei jedem Versuch neu aufgebaut (Wippe startet waagerecht).
 - Godots Standard-Dämpfung ist im Projekt auf 0 gesetzt. Mit dem Standardwert 1,0 verlor schon die trockene Flasche im Flug in 0,6 s fast die Hälfte ihrer Drehung.
@@ -67,22 +67,23 @@ Im Ordner `game_v-claude` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu G
 & $godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
 ```
 
-Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **40 von 40 bestanden** (Stand nach dem Schwung-Feedback), ohne Fehler- oder Warnmeldungen:
+Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **47 von 47 bestanden** (Stand nach Schwung-Feedback und Flip-Bonus), ohne Fehler- oder Warnmeldungen:
 
 - Alle 5 Level: Flasche steht 3 s ruhig am Start (Versatz unter 0,3 px), Wasser liegt unten.
 - Freier Flug: Wasser verschiebt sich relativ zur Flasche um 1 px (keine Extra-Schwerkraft).
 - Drehimpuls im Flug: ohne Kopplung exakt erhalten, mit Kopplung 1,9 % Verlust in 0,5 s (Stoßverluste).
 - Wasser bremst die Drehung: Start 8 rad/s, nach 0,5 s ohne Wasser 8,00 und mit Wasser 7,22 rad/s.
-- Griff: hängt 3,3 px unter dem Finger, wildes Schütteln bleibt begrenzt (max. 1618 px/s, 36,6 rad/s).
-- Griff am Hals erzeugt beim gleichen Zug mehr Drehung als am Gesamtschwerpunkt (6,7 gegenüber 4,2 rad/s).
-- Ein Wischer mit 3000 px/s in drei Richtungen lässt die Flasche nicht aus dem Bild.
-- Aus der Hand: 4 von 60 Zufallswürfen drehen nach dem Loslassen mehr als 300°.
+- Griff: hängt 5 px unter dem Finger, wildes Schütteln bleibt begrenzt (max. 1001 px/s, 22,2 rad/s).
+- Griff am Hals erzeugt beim gleichen Zug mehr Drehung als am Gesamtschwerpunkt (6,9 gegenüber 5,3 rad/s).
+- Harter Wischer: 600 px/s Fingertempo ergeben 588 px/s Abwurftempo, 3000 px/s ergeben 610 px/s.
+- Aus der Hand: 8 von 60 Zufallswürfen drehen nach dem Loslassen mehr als 300°.
+- Flip-Zählung live und beim Landen, Bonusformel, Einblendung im Flug.
 - Jeder Fail-Grund hat Sprüche und einen Aura-Abzug, Serien werden kommentiert.
 - Echte Maus- und Touch-Events durch den Viewport: greifen, ziehen, loslassen, zweiter Finger, Touch-Abbruch, Klick daneben.
 - Wertung: Abstellen ohne Flip, Seitenlage, Aus dem Bild und Boden statt Tisch werden korrekt als Fail erkannt.
 - Lösbarkeit: In einem Raster von Abwurfzuständen fand sich für jedes Level ein WIN und auf dem Boden ein MEGA WIN.
 
-`tests/throw_search.gd` probiert zusätzlich zufällige Handwürfe mit echtem Griff. Mit weniger Schwung gelangen auf dem Boden von 400 Zufallswürfen 12 stehend und 6 auf dem Deckel (vorher 2 und 2), auf dem Tisch 1 von 400. `tests/screenshot.gd` rendert die Bilder oben (braucht ein Display).
+`tests/throw_search.gd` probiert zusätzlich zufällige Handwürfe mit echtem Griff. Mit dem weicheren Griff gelangen auf dem Boden 3 von 300 Zufallswürfen, auf dem Tisch 1 von 300. Etwa ein Drittel fliegt aus dem Bild, das ist bei seitlichen Würfen auf 540 px Breite zu erwarten. `tests/screenshot.gd` rendert die Bilder oben (braucht ein Display).
 
 **Nicht getestet:** Bedienung im Desktop-Editor, echtes Touch-Gerät, Bildrate auf dem Handy, subjektives Wurfgefühl. Die Lösbarkeitstests setzen Abwurfzustände direkt. Wie leicht ein Mensch sie mit der Hand trifft, zeigt erst der Spieltest.
 

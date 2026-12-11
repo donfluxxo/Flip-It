@@ -44,6 +44,20 @@ func on_release() -> void:
 	_rest = 0.0
 
 
+## Volle Umdrehungen seit dem Loslassen, live im Flug. 20° Kulanz, damit ein knapper Flip zählt.
+func live_flips() -> int:
+	return int((absf(total_rotation) + deg_to_rad(20.0)) / TAU)
+
+
+## Volle Umdrehungen eines gewerteten Wurfs. Steht die Flasche, liegt die Drehung nahe einem
+## Vielfachen von 360°. Beim Deckel zählt die halbe Drehung nicht als Flip.
+func landed_flips() -> int:
+	var turns := absf(total_rotation) / TAU
+	if state == State.MEGA_WIN:
+		return maxi(0, roundi(turns - 0.5))
+	return roundi(turns)
+
+
 func is_result() -> bool:
 	return state == State.WIN or state == State.MEGA_WIN or state == State.FAIL
 

@@ -36,8 +36,10 @@ func _run() -> void:
 	await test_judge_basics()
 	await test_reachable_wins()
 	await test_hand_flip()
-	await test_stays_in_view()
+	await test_swipe_damped()
 	test_flavor()
+	test_flip_bonus()
+	await test_flip_popups()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -335,30 +337,28 @@ func test_hand_flip() -> void:
 	check("Mehrere volle Umdrehungen", flips >= 2, "%d von %d Zufallswürfen > 300°, maximal %.0f°" % [flips, n, best])
 
 
-func test_stays_in_view() -> void:
-	print("Wilder Wischer: Flasche bleibt im Bild")
+## Misst, wie viel Tempo ein harter Wischer der Flasche mitgibt (Gesamtimpuls / Gesamtmasse).
+func release_speed(swipe_speed: float) -> float:
 	await lab.start(0)
 	var g = lab.game
-	var view: Rect2 = g.get_viewport_rect()
-	var worst := 0.0
-	for dir: Vector2 in [Vector2(1, -0.3), Vector2(-1, -0.6), Vector2(0.2, -1)]:
-		var path := func(t: float) -> Vector2:
-			return dir.normalized() * 3000.0 * t
-		var start_ok := true
-		g.new_attempt()
-		await lab.ticks(30)
-		var p: Vector2 = g.bottle.global_transform * Vector2(0, -40)
-		g.try_grab(-1, p)
-		for i in 18:
-			g.move_pointer(p + path.call((i + 1) / 120.0))
-			await physics_frame
-		g.release_pointer()
-		for i in 360:
-			await physics_frame
-			var pos: Vector2 = g.bottle.global_position
-			var outside := maxf(maxf(view.position.x - pos.x, pos.x - view.end.x), view.position.y - 90.0 - pos.y)
-			worst = maxf(worst, outside)
-	check("Bleibt innerhalb der Banden", worst <= 0.0, "größter Überstand der Mitte %.0f px" % worst)
+	var b: Bottle = g.bottle
+	var p: Vector2 = b.global_transform * Vector2(0, -40)
+	g.try_grab(-1, p)
+	var dir := Vector2(0.6, -1).normalized()
+	for i in 18:
+		g.move_pointer(p + dir * swipe_speed * (i + 1) / 120.0)
+		await physics_frame
+	g.release_pointer()
+	await physics_frame
+	var momentum: Vector2 = b.linear_velocity * b.mass + b.water.momentum()
+	return momentum.length() / b.total_mass()
+
+
+func test_swipe_damped() -> void:
+	print("Harte Wischer werden gebremst")
+	var slow := await release_speed(600.0)
+	var fast := await release_speed(3000.0)
+	check("Fünffacher Wischer gibt höchstens doppeltes Tempo", fast < 2.0 * slow and fast < 1300.0, "Abwurftempo bei 600 px/s: %.0f, bei 3000 px/s: %.0f px/s" % [slow, fast])
 
 
 func test_flavor() -> void:
@@ -374,3 +374,44 @@ func test_flavor() -> void:
 	check("Serie wird kommentiert", w.aura == Flavor.AURA_WIN and w.line.contains("Serie"), w.line)
 	var m := f.for_result(LandingJudge.State.MEGA_WIN, "Auf dem Deckel!", 1)
 	check("Mega Win gibt mehr Aura", m.aura > w.aura, "%s / %s" % [m.title, m.line])
+
+
+func test_flip_bonus() -> void:
+	print("Flip-Bonus")
+	var f := Flavor.new(3)
+	var one := f.for_result(LandingJudge.State.WIN, "Steht!", 1, 1)
+	var three := f.for_result(LandingJudge.State.WIN, "Steht!", 1, 3)
+	check("Ein Flip ohne Bonus", one.bonus == 0 and one.aura == Flavor.AURA_WIN, one.title)
+	check("Triple-Flip mit Bonus", three.bonus == 1200 and three.aura == Flavor.AURA_WIN + 1200 and three.line.begins_with("Triple-Flip"), "%s / %s" % [three.title, three.line])
+	var fail := f.for_result(LandingJudge.State.FAIL, "Umgefallen", 0, 3)
+	check("Fail bekommt keinen Bonus", fail.bonus == 0 and fail.aura < 0)
+	var j := LandingJudge.new()
+	j.on_release()
+	j.total_rotation = deg_to_rad(345.0)
+	check("Knapper Flip zählt live", j.live_flips() == 1)
+	j.total_rotation = deg_to_rad(-1075.0)
+	j.state = LandingJudge.State.WIN
+	check("Gelandete Flips gerundet", j.landed_flips() == 3)
+	j.total_rotation = deg_to_rad(540.0)
+	j.state = LandingJudge.State.MEGA_WIN
+	check("Deckel: halbe Drehung zählt nicht", j.landed_flips() == 1)
+
+
+func test_flip_popups() -> void:
+	print("Flip-Einblendung im Flug")
+	await lab.start(0)
+	var g = lab.game
+	g.new_attempt()
+	await lab.ticks(2)
+	g.bottle.reset_to(Transform2D(0.0, Vector2(270, 560)), Vector2(0, -550), 20.0)
+	g._last_pos = Vector2(270, 560)
+	g._last_rot = 0.0
+	g.judge.on_release()
+	g._flips_shown = 0
+	var popups := 0
+	for i in 150:
+		await physics_frame
+		for c in g.hud.get_node("Root").get_children():
+			if c is Label and c.text.begins_with("+") and c.text.contains("!"):
+				popups = maxi(popups, int(c.text.substr(1, 1)))
+	check("Zählt Flips hoch und blendet ein", g._flips_shown >= 2 and popups >= 2, "Flips %d, höchste Einblendung +%d" % [g._flips_shown, popups])

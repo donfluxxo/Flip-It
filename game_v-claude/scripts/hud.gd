@@ -22,6 +22,7 @@ var _coupled := true
 
 func _ready() -> void:
 	var root := Control.new()
+	root.name = "Root"
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = _make_theme()
@@ -147,6 +148,31 @@ func show_result(text: String, line: String, state: LandingJudge.State) -> void:
 		var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(banner, "scale", Vector2.ONE, 0.35)
 		tw.parallel().tween_property(banner, "rotation", deg_to_rad(-2.0 if state == LandingJudge.State.FAIL else 0.0), 0.35)
+
+
+## "+1 FLIP!" im Flug. Je mehr Flips, desto größer, wärmer und schiefer.
+func pop_flip(flips: int) -> void:
+	var l := _label(40 + 14 * mini(flips, 6))
+	l.text = "+%d %s" % [flips, Flavor.flip_call(flips)]
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	l.offset_top = 150
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var hot := clampf((flips - 1) / 4.0, 0.0, 1.0)
+	l.add_theme_color_override("font_color", Color("#3d7fa0").lerp(Color("#d9482b"), hot))
+	l.add_theme_constant_override("outline_size", 10)
+	l.add_theme_color_override("font_outline_color", BottleShape.PAPER)
+	$Root.add_child(l)
+	await get_tree().process_frame
+	l.pivot_offset = l.size * 0.5
+	l.scale = Vector2(0.4, 0.4)
+	l.rotation = deg_to_rad((-1.0 if flips % 2 == 0 else 1.0) * (4.0 + 3.0 * flips))
+	var tw := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "scale", Vector2.ONE, 0.25)
+	tw.tween_interval(0.35)
+	tw.tween_property(l, "offset_top", 90.0, 0.4)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(l.queue_free)
 
 
 func set_debug_text(text: String) -> void:

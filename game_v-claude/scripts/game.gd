@@ -6,7 +6,9 @@ const MOUSE_POINTER := -1
 const FAIL_RESET_DELAY := 1.6
 ## Obergrenze für das Zeigertempo, das der Griff als Ziel übernimmt. Bremst wilde Wischer,
 ## damit die Flasche nicht ständig aus dem Bild fliegt (Spieltest-Feedback 2026-12-11).
-@export var max_pointer_speed := 900.0
+@export var max_pointer_speed := 750.0
+## Glättung des Zeigertempos pro Tick (kleiner = ruhiger, weniger empfindlich für Zittern).
+@export var pointer_smoothing := 0.25
 
 var levels: Array = Levels.all()
 var level_index := 0
@@ -40,6 +42,8 @@ const CONTACT_GRACE := 8
 var _last_contacts: Array = []
 var _contact_gap := 0
 var _debug := false
+var fx: Fx
+var _flips_shown := 0
 
 
 func _ready() -> void:
@@ -47,6 +51,8 @@ func _ready() -> void:
 	add_child(_level_root)
 	bottle = Bottle.new()
 	add_child(bottle)
+	fx = Fx.new()
+	add_child(fx)
 	hud = Hud.new()
 	add_child(hud)
 	hud.reset_pressed.connect(new_attempt)
@@ -80,6 +86,7 @@ func new_attempt() -> void:
 	measured_velocity = Vector2.ZERO
 	measured_angular = 0.0
 	judge.reset()
+	_flips_shown = 0
 	hud.show_result("", "", LandingJudge.State.READY)
 	hud.set_stats(attempts, wins, megas, aura)
 
@@ -89,7 +96,7 @@ func _build_level() -> void:
 	for child in _level_root.get_children():
 		_level_root.remove_child(child)
 		child.queue_free()
-	Levels.build(levels[level_index], _level_root, get_viewport_rect())
+	Levels.build(levels[level_index], _level_root)
 
 
 # --- Eingabe -----------------------------------------------------------------
@@ -157,6 +164,7 @@ func release_pointer() -> void:
 	bottle.release()
 	attempts += 1
 	judge.on_release()
+	_flips_shown = 0
 	hud.set_stats(attempts, wins, megas, aura)
 
 
@@ -171,7 +179,7 @@ func _physics_process(delta: float) -> void:
 	if _pointer != NO_POINTER:
 		# Zeigergeschwindigkeit leicht geglättet; bleibt der Finger stehen, fällt sie auf 0.
 		var raw := (_pointer_pos - _pointer_prev) / delta
-		_pointer_vel = _pointer_vel.lerp(raw, 0.5).limit_length(max_pointer_speed)
+		_pointer_vel = _pointer_vel.lerp(raw, pointer_smoothing).limit_length(max_pointer_speed)
 		_pointer_prev = _pointer_pos
 		bottle.grab_target = _pointer_pos
 		bottle.grab_target_velocity = _pointer_vel
@@ -186,6 +194,12 @@ func _physics_process(delta: float) -> void:
 
 	var before := judge.state
 	judge.update(delta, rot, measured_velocity, measured_angular, rot_step, _contact_info(), _out_of_bounds())
+	if judge.state == LandingJudge.State.FLYING:
+		var flips := judge.live_flips()
+		if flips > _flips_shown:
+			_flips_shown = flips
+			hud.pop_flip(flips)
+			fx.kick(0.6 + 0.7 * flips)
 	if judge.state != before and judge.is_result():
 		_on_result()
 
@@ -241,7 +255,15 @@ func _on_result() -> void:
 		_:
 			streak = 0
 			_fail_timer = FAIL_RESET_DELAY
-	last_flavor = flavor.for_result(judge.state, judge.reason, streak)
+	var flips := judge.landed_flips() if judge.state != LandingJudge.State.FAIL else 0
+	last_flavor = flavor.for_result(judge.state, judge.reason, streak, flips)
+	match judge.state:
+		LandingJudge.State.FAIL:
+			fx.kick(0.8)
+		LandingJudge.State.WIN:
+			fx.kick(1.5 + 1.0 * flips)
+		_:
+			fx.kick(3.0 + 1.0 * flips)
 	aura += last_flavor.aura
 	var hint := "Tippe ↺ oder ▶" if judge.state != LandingJudge.State.FAIL else judge.reason
 	hud.show_result(last_flavor.title, last_flavor.line + "\n" + hint, judge.state)

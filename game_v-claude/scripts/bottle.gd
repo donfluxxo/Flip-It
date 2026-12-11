@@ -13,11 +13,11 @@ extends RigidBody2D
 
 @export_group("Griff")
 ## Eigenfrequenz des weichen Griffs in Hz (höher = straffer).
-@export var grab_frequency := 3.2
+@export var grab_frequency := 2.6
 ## Dämpfungsgrad (1 = kritisch gedämpft, kleiner = mehr Nachschwingen).
-@export var grab_damping_ratio := 0.55
+@export var grab_damping_ratio := 0.7
 ## Obergrenze der Griffkraft, damit harte Rucke nicht explodieren.
-@export var max_grab_force := 9000.0
+@export var max_grab_force := 5000.0
 ## Zusätzliche Drehdämpfung nur während des Haltens (Hand dämpft das Pendeln).
 @export var held_angular_damp := 1.5
 
