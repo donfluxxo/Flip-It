@@ -12,13 +12,13 @@ Ein kleines Bottle-Flip-Spiel für Handy und Browser, gebaut mit Godot 4.8 und G
 
 ## Starten
 
-Das Spiel liegt in [`game_v-claude/`](game_v-claude/). In Godot 4.8 `game_v-claude/project.godot` importieren, **F5** startet. Tests laufen headless:
+Das Spiel liegt in [`game/`](game/). In Godot 4.8 `game/project.godot` importieren, **F5** startet. Tests laufen headless:
 
 ```sh
-godot --headless --fixed-fps 120 --path game_v-claude --script res://tests/run_tests.gd
+godot --headless --fixed-fps 120 --path game --script res://tests/run_tests.gd
 ```
 
-Für die Online-Bestenliste `game_v-claude/secrets/silentwolf.example.cfg` nach `silentwolf.cfg` kopieren und eigene Zugangsdaten eintragen. Ohne die Datei blendet das Spiel die Bestenliste aus. Details stehen im [README des Spiels](game_v-claude/README.md).
+Für die Online-Bestenliste `game/secrets/silentwolf.example.cfg` nach `silentwolf.cfg` kopieren und eigene Zugangsdaten eintragen. Ohne die Datei blendet das Spiel die Bestenliste aus. Details stehen im [README des Spiels](game/README.md).
 
 ## Dokumentation
 

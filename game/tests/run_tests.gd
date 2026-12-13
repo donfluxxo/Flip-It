@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless-Testsuite. Aufruf (im Ordner game_v-claude):
+## Headless-Testsuite. Aufruf (im Ordner game):
 ##   godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
 ## Exitcode 0 = alles bestanden, 1 = mindestens eine Prüfung fehlgeschlagen.
 

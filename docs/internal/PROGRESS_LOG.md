@@ -116,3 +116,8 @@
 - Der Stand der Claude-Variante ist in `main` gemergt. `game_v-claude/` ist die einzige veröffentlichte Version. Codex' Sandbox `game/` und ein lokaler Ordner `public/` sind per `.gitignore` ausgeschlossen und bleiben nur lokal. Der Code von `game/` steckt weiter in der Historie.
 - README für die Öffentlichkeit neu geschrieben, Wiki-Startseite angepasst.
 - Auf Wunsch von donfluxxo nochmals Historie umgeschrieben: Vorname durch „donfluxxo“ ersetzt, Arbeitstitel „Zuschauer-Modus“ in „Zuschauer-Modus“ umbenannt, Claude-Session-Links aus den Commit-Nachrichten entfernt, letzte private Autor-Mail auf GitHub-noreply umgestellt. Danach bleibt nur `main`; die Branches `codex/wurfkontrolle` und `claude/project-thread-c79isq` sind gemergt und gelöscht.
+
+## 2026-12-13 · Claude Code · Spielordner heißt jetzt `game/`
+
+- Auf Wunsch von donfluxxo heißt `game_v-claude/` jetzt `game/`. README, Wiki und Testaufruf sind angepasst; ältere Einträge oben nennen noch den alten Namen.
+- Codex' frühe Sandbox liegt lokal unter `_archiv/game_codex/`. `_archiv/` und `public/` sind ignoriert.

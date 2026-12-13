@@ -2,7 +2,7 @@
 
 ## Start im Godot-Editor
 
-1. In Godot **4.8 Standard** das Projekt **Flip It!** öffnen. Beim ersten Öffnen im Projektmanager **Importieren** wählen und `game/project.godot` auswählen.
+1. In Godot **4.8 Standard** das Projekt **Flip It!** öffnen. Beim ersten Öffnen im Projektmanager **Importieren** wählen und `_archiv/game_codex/project.godot` auswählen.
 2. **F5** startet die eingetragene Hauptszene `res://scenes/main.tscn` mit Flasche, Boden und Steuerung. Eine laufende Sitzung mit **F8** beenden, bevor Änderungen am Projektfenster ausprobiert werden.
 
 Das Desktopfenster startet bei 360 × 640 Pixeln. Godot skaliert das logische Spielfeld von 540 × 960 passend zur Fenstergröße. Diese Einstellungen sind bereits im Projekt hinterlegt.

@@ -1,12 +1,12 @@
-# Claude-Variante (`game_v-claude/`)
+# Claude-Variante (`game/`)
 
-Ein unabhängiger erster Aufschlag von Claude Code, wie sich die Vision umsetzen ließe. Er liegt bewusst neben Codex' Sandbox in `game/` und ändert dort nichts. So lassen sich beide Stände vergleichen und danach zusammenführen oder einer auswählen. Der [aktuell gültige Entwurf](../design/GAME_DESIGN.md) bleibt unverändert, bis donfluxxo entschieden hat.
+Ein unabhängiger erster Aufschlag von Claude Code, wie sich die Vision umsetzen ließe. Er liegt bewusst neben Codex' Sandbox in `_archiv/game_codex/` und ändert dort nichts. So lassen sich beide Stände vergleichen und danach zusammenführen oder einer auswählen. Der [aktuell gültige Entwurf](../design/GAME_DESIGN.md) bleibt unverändert, bis donfluxxo entschieden hat.
 
 ![Tisch-Level beim Start](assets/claude-variante/tisch_start.png) ![Griff, Wasser als Fläche](assets/claude-variante/griff_debug.png) ![Titelbildschirm](assets/claude-variante/menu_title.png) ![Fail mit Aura-Abzug](assets/claude-variante/fail_aura.png) ![Doppel-Flip im Flug](assets/claude-variante/flip_popup.png)
 
 ## Starten
 
-In Godot 4.8 im Projektmanager **Importieren** wählen und `game_v-claude/project.godot` öffnen, dann **F5**. Es ist ein eigenes Projekt mit eigenen Einstellungen (540 × 960, Hochformat, 120 Physikticks).
+In Godot 4.8 im Projektmanager **Importieren** wählen und `game/project.godot` öffnen, dann **F5**. Es ist ein eigenes Projekt mit eigenen Einstellungen (540 × 960, Hochformat, 120 Physikticks).
 
 - Flasche mit Maus oder Finger irgendwo greifen, schwingen, loslassen.
 - **< / >** wechselt das Level, **Neu** setzt zurück. Nach Erfolg oder Fail startet ein Tippen irgendwo den nächsten Versuch. Nach einem Fail geht es nach 1,6 s auch von allein weiter.
@@ -19,7 +19,7 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 | Bereich | Stand |
 | --- | --- |
 | Griff | Weicher Positions-Constraint, Maus und Touch, zweiter Finger und Touch-Abbruch abgefangen. Der Griff rastet auf das nächste von 45 Rasterpunkten über Flasche und Deckel ein (13 px Abstand, beim Halten sichtbar). Im Modus Rogue greift man frei an jedem Pixel |
-| Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter. Gezeichnet per Shader als weiche Dichtefläche über den Partikeln mit heller Kante, wie in Codex' `game/` (`shaders/water_surface.gdshader`) |
+| Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter. Gezeichnet per Shader als weiche Dichtefläche über den Partikeln mit heller Kante, wie in Codex' `_archiv/game_codex/` (`shaders/water_surface.gdshader`) |
 | Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Modus Leicht/Normal/Schwer/Rogue, Highscore des Modus, Rekorde löschen, „Ton: an/aus“ oben rechts. Ohne Erklärtexte. „Menü“ im HUD öffnet es |
 | Rekorde | Pro Level und Schwierigkeit: bester Einzelwurf in Aura, meiste Flips, Siege und Deckel. Gespeichert in `user://flip_it_claude.cfg`. „NEUER REKORD!“ mit Fanfare beim Brechen. Highscore je Modus = Summe der besten Würfe aller Level, steht im Menü |
 | Wertung | READY → HELD → FLYING → WIN / MEGA WIN / FAIL. Gewertet wird erst, wenn sich die Lage im ganzen Ruhefenster um weniger als 2° ändert. Ein Fail braucht mindestens 1 s Ruhe, damit eine Flasche auf der Kante nicht zu früh verliert. Gründe („Umgefallen“, „Daneben“, „Zu wenig Drehung“, „Aus dem Bild“, „Zu lange unterwegs“) |
@@ -36,9 +36,9 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 
 Nicht drin: Haptik, Export-Presets für Android/iOS (Web gibt es, siehe unten). Alle Level sind frei wählbar. Weitere Ideen und ihre Einordnung stehen im [Ideen-Backlog](../design/IDEEN.md).
 
-## Technischer Ansatz und Unterschiede zu `game/`
+## Technischer Ansatz und Unterschiede zu `_archiv/game_codex/`
 
-**Wasser mit echter Rückkopplung.** Die Partikel liegen in Weltkoordinaten und fallen wie alles andere. Nur die Flaschenwände halten sie. Trifft ein Partikel auf eine Wand, bekommt es einen Stoß, und die Flasche bekommt den Gegenstoß am Kontaktpunkt (mit reduzierter Masse, Partikel für Partikel). Daraus ergeben sich ohne Sonderregeln Schwerelosigkeit im freien Fall, das Nachschwappen beim Greifen, der Wasseraufprall beim Landen und die gebremste Drehung durch Drehimpulserhaltung. Godots Body trägt dabei nur die trockene Masse von 0,35. Ist die Kopplung aus, trägt der Body starr die ganze Masse von 1,0. `game/` nutzt stattdessen die Trägheitsnäherung `ω · I_vorher / I_jetzt` aus dem Briefing. Das Briefing nennt die Wandimpuls-Kopplung als spätere Ausbaustufe, hier ist sie direkt der Kern.
+**Wasser mit echter Rückkopplung.** Die Partikel liegen in Weltkoordinaten und fallen wie alles andere. Nur die Flaschenwände halten sie. Trifft ein Partikel auf eine Wand, bekommt es einen Stoß, und die Flasche bekommt den Gegenstoß am Kontaktpunkt (mit reduzierter Masse, Partikel für Partikel). Daraus ergeben sich ohne Sonderregeln Schwerelosigkeit im freien Fall, das Nachschwappen beim Greifen, der Wasseraufprall beim Landen und die gebremste Drehung durch Drehimpulserhaltung. Godots Body trägt dabei nur die trockene Masse von 0,35. Ist die Kopplung aus, trägt der Body starr die ganze Masse von 1,0. `_archiv/game_codex/` nutzt stattdessen die Trägheitsnäherung `ω · I_vorher / I_jetzt` aus dem Briefing. Das Briefing nennt die Wandimpuls-Kopplung als spätere Ausbaustufe, hier ist sie direkt der Kern.
 
 **Griff ohne explizite Feder.** Statt `F = k·Δx + c·Δv` wird ein weicher Constraint wie ein Box2D-Maus-Joint gelöst (Frequenz 3,2 Hz, Dämpfung 0,55, Kraftlimit). Er bleibt auch bei langem Hebel am Hals stabil, weil er die effektive Masse am Griffpunkt mitrechnet. Die Steifigkeit bezieht sich auf die Gesamtmasse. So fühlen sich 15 % und 30 % Füllung gleich straff an.
 
@@ -90,7 +90,7 @@ Alles hier sind Startwerte ohne Spieltest:
 
 ## Tests
 
-Im Ordner `game_v-claude` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu Godot anpassen):
+Im Ordner `game` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu Godot anpassen):
 
 ```powershell
 & $godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
@@ -123,9 +123,9 @@ Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **108 von 108 bestanden**
 
 ## Web-Export und Handy-Test
 
-- Preset „Web“ in `game_v-claude/export_presets.cfg`: ohne Thread-Unterstützung, damit kein SharedArrayBuffer und keine COOP/COEP-Header nötig sind. Läuft damit auf jedem normalen Webspace und auf itch.io. Tests und `build/` sind vom Export ausgeschlossen.
+- Preset „Web“ in `game/export_presets.cfg`: ohne Thread-Unterstützung, damit kein SharedArrayBuffer und keine COOP/COEP-Header nötig sind. Läuft damit auf jedem normalen Webspace und auf itch.io. Tests und `build/` sind vom Export ausgeschlossen.
 - Bauen (Export-Vorlagen 4.8 installiert, im Editor über *Editor → Export-Vorlagen verwalten*):
-  `godot --headless --path game_v-claude --export-release "Web" build/web/index.html` (Ordner `build/web` muss existieren). Ergebnis ist rund 32 MB, gezippt rund 10 MB, fast alles die Engine (`index.wasm`).
+  `godot --headless --path game --export-release "Web" build/web/index.html` (Ordner `build/web` muss existieren). Ergebnis ist rund 32 MB, gezippt rund 10 MB, fast alles die Engine (`index.wasm`).
 - Auf dem Handy testen, drei Wege:
   1. **itch.io (dauerhafter Link):** Projekt anlegen, Typ *HTML*, Zip hochladen, „This file will be played in the browser“ anhaken, *Mobile friendly* an, Ausrichtung Hochformat, SharedArrayBuffer aus lassen. Sichtbarkeit *Draft* oder *Restricted* reicht zum Testen.
   2. **Netlify Drop (schnell, ohne Konto):** entpackten Ordner auf app.netlify.com/drop ziehen, Link aufs Handy schicken. Ohne Konto verfällt der Link nach etwa einer Stunde.
@@ -140,6 +140,6 @@ Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **108 von 108 bestanden**
 - Landungen auf Hocker und Wippe sind eng. Ob das Herausforderung oder Frust ist, entscheidet der Spieltest.
 - Keine Android/iOS-Presets (siehe [Ideen-Backlog](../design/IDEEN.md)).
 
-## Zum Vergleich mit `game/`
+## Zum Vergleich mit `_archiv/game_codex/`
 
 Gute Vergleichspunkte: Griffgefühl (expliziter Feder-Dämpfer gegen weichen Constraint), sichtbares Wasser im Flug, Unterschied mit und ohne Kopplung, Stabilität beim wilden Schütteln. Beim Zusammenführen ließe sich zum Beispiel Codex' Sandbox-Struktur behalten und das Wassermodell oder Landewertung und Level von hier übernehmen.

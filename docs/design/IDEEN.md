@@ -2,7 +2,7 @@
 
 Ideen von donfluxxo aus dem Spieltest der [Claude-Variante](../internal/CLAUDE_VARIANTE.md) vom 2026-12-11, mit Einordnung. Das ist kein gültiger Entwurf, sondern eine Sammelstelle. Was umgesetzt wird, wandert in den Entwurf bzw. die Variantenseite.
 
-## Umgesetzt (in `game_v-claude/`)
+## Umgesetzt (in `game/`)
 
 - **Mehr Level und Fortschritt:** zehn Level (Füllstände, Bücherstapel, Rollwagen, Regal, Endgegner), Aura-Konto, Level der Reihe nach freikaufen, Quote Treffer/Würfe.
 

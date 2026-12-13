@@ -16,5 +16,5 @@ data_*/
 mono_crash.*.json
 
 # Lokale Stände, nicht Teil des veröffentlichten Repos
-/game/
+/_archiv/
 /public/
