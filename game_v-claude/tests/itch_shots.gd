@@ -75,10 +75,44 @@ func search(level: int, h: float, target: Vector2, turns: float, flight_name: St
 				lab.game.aura = lab.game.save.aura()
 	print("nicht gefunden: ", result_name)
 
+## Flugbild mit "+2 DOPPEL!" unabhängig vom Ausgang.
+func flight_only(level: int, h: float, target: Vector2, name: String) -> void:
+	await lab.start(level)
+	stage()
+	var s := Levels.START + Vector2(0, -h)
+	var tau := 1.1
+	var v: Vector2 = (target - s - Vector2(0, 0.5 * 980.0 * tau * tau)) / tau
+	await throw_capture(s, v, TAU * 2.0 / tau * 1.1, name, 2, "", "NIE")
+
+
+func search_cap() -> void:
+	await lab.start(0)
+	stage()
+	var s := Levels.START + Vector2(0, -150.0)
+	for tau in [0.7, 0.8, 0.6]:
+		for wf in [1.1, 1.2, 1.0, 1.15, 1.05]:
+			for dx in [-40.0, -30.0, -50.0, -20.0]:
+				var v: Vector2 = (Vector2(330, 794) + Vector2(dx, 0) - s - Vector2(0, 0.5 * 980.0 * tau * tau)) / tau
+				if await throw_capture(s, v, TAU * 0.5 / tau * wf, "", 0, "7_deckel", "MEGA_WIN") == "MEGA_WIN":
+					return
+
+
 func _run() -> void:
 	if OS.get_cmdline_user_args().size() > 0:
 		out = OS.get_cmdline_user_args()[0]
 	lab = Lab.new(self)
+	if OS.get_environment("SHOTS") == "extra":
+		await lab.start(0)
+		stage()
+		lab.game.menu.visible_once = false
+		lab.game.menu.open(0)
+		for i in 40:
+			await process_frame
+		await shot("1_titel")
+		await flight_only(0, 200.0, Vector2(330, 795), "3_doppelflip")
+		await search_cap()
+		quit(0)
+		return
 	await lab.start(0)
 	stage()
 	var g = lab.game

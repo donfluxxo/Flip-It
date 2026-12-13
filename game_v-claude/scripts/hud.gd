@@ -129,6 +129,19 @@ static func make_theme() -> Theme:
 	off.content_margin_left = 12
 	off.content_margin_right = 12
 	t.set_stylebox("disabled", "Button", off)
+	# Eingabefeld (Nickname) im Papier-Look statt Godot-Grau.
+	for style_name in ["normal", "focus"]:
+		var le := StyleBoxFlat.new()
+		le.bg_color = Color.WHITE
+		le.border_color = BottleShape.OUTLINE if style_name == "normal" else Color("#3d7fa0")
+		le.set_border_width_all(3)
+		le.set_corner_radius_all(12)
+		le.content_margin_left = 14
+		le.content_margin_right = 14
+		t.set_stylebox(style_name, "LineEdit", le)
+	t.set_color("font_color", "LineEdit", BottleShape.OUTLINE)
+	t.set_color("font_placeholder_color", "LineEdit", Color(BottleShape.OUTLINE, 0.4))
+	t.set_color("caret_color", "LineEdit", BottleShape.OUTLINE)
 	t.set_color("font_disabled_color", "Button", Color(BottleShape.OUTLINE, 0.4))
 	return t
 
