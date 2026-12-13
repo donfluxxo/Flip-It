@@ -36,3 +36,77 @@
 - Unter **Messwerte** bleiben seitliche Strecke und Höhe des letzten abgeschlossenen Wurfs stehen. Abbruch, erneutes Greifen und Reset beenden eine laufende Messung. Nach 0,4 s vollständig außerhalb des seitlichen oder unteren Bildrandes kehrt eine freie Flasche an den Start zurück. Hohe Würfe und gehaltene Flaschen bleiben spielbar.
 - Headless geprüft mit Maus und synthetischem Touch, einschließlich Halten außerhalb, Loslassen, Rückkehr und erneutem Touchgriff. Wasser- und Szenentest bestanden. Daumenkomfort am echten Gerät bleibt offen.
 - Der gemeinsame Desktop-Ordner wechselte während der Arbeit auf Claudes Branch. Ausgangspunkt für die Ergänzungen ist main bei `e044533`, die weitere Übergabe liegt im separaten Arbeitsverzeichnis `codex/wurfkontrolle`. [Testablauf](SANDBOX.md)
+
+## 2026-12-11 · Claude Code · Unabhängige Variante in `game_v-claude/`
+
+- donfluxxo wollte einen eigenen Aufschlag von Claude zur ganzen Vision, um ihn mit Codex' Sandbox zu vergleichen. Neues eigenständiges Godot-Projekt `game_v-claude/`, `game/` und der [gültige Entwurf](../design/GAME_DESIGN.md) blieben unverändert. Deshalb gibt es auch keinen Eintrag im Design-Changelog.
+- Umgesetzt: weicher Griff-Constraint, Wasserpartikel mit zweiseitiger Wandimpuls-Kopplung, Landewertung mit Anti-Cheese-Regel, fünf Level (Boden, Tisch, Hocker, Wippe, Tisch mit 15 %), HUD im Papier-Look. Ansatz, Unterschiede und alle Annahmen: [Claude-Variante](CLAUDE_VARIANTE.md).
+- Entscheidungen: Impuls nur aus der Relativgeschwindigkeit zur Wand, nicht aus Lagekorrekturen (sonst Explosion der leichten Flasche). Godots Standard-Dämpfung auf 0 gesetzt. Reset erzwingt den Zustand drei Ticks lang, weil der Kontaktlöser sonst alte Kontaktimpulse anwendet. Wippe mit Anschlägen statt `PinJoint2D`-Limit, das im Test nicht griff.
+- Tests: Godot 4.8 stable headless unter Linux, `tests/run_tests.gd` 36 von 36 bestanden. Desktop-Editor, echtes Touch, Mobilperformance und Wurfgefühl sind ungetestet.
+- Nächster Schritt: donfluxxo spielt beide Varianten an und entscheidet, ob zusammengeführt oder eine ausgewählt wird. Offene Tuningfragen stehen auf der Variantenseite.
+
+## 2026-12-11 · Claude Code · Claude-Variante: weniger Schwung, mehr Witz
+
+- donfluxxos Feedback nach dem Anspielen: Die Flasche fliegt zu leicht aus dem Bild, und das Spiel darf witziger sein (zum Beispiel „-Aura“ bei Fail).
+- Schwung: Der Griff übernimmt höchstens 900 px/s Zeigertempo, das Kraftlimit sinkt von 14000 auf 9000. Unsichtbare Banden an den Seiten und knapp über dem Bild sind dazugekommen. Ein Abschneiden der Release-Geschwindigkeit habe ich verworfen, weil das Briefing keinen künstlichen Release-Eingriff will. Von 300 Zufallswürfen flogen vorher 36 % aus dem Bild, jetzt keiner. Die Siegquote auf dem Boden stieg von 1 % auf 3 %.
+- Witz: Aura-System mit Sprüchen in `game_v-claude/scripts/flavor.gd`, Rang im HUD, Pop-Animation des Banners. Details auf der [Variantenseite](CLAUDE_VARIANTE.md).
+- Tests: `run_tests.gd` 40 von 40 bestanden (Godot 4.8 headless). Ergänzt wurden der Banden-Test und der Spruch-Test. Der Handwurf-Test prüft jetzt mehrere Zufallswürfe statt eines festen Wurfs, weil feste Würfe nach Tuning-Änderungen nicht reproduzierbar bleiben. Wurfgefühl und echtes Touch prüft donfluxxo.
+
+## 2026-12-11 · Claude Code · Claude-Variante: Flip-Bonus, Schwung neu abgestimmt
+
+- Korrektur zum Eintrag davor: donfluxxo will keine Banden. Die Flasche darf aus dem Bild fliegen. Er will nur weniger mitgegebenen Schwung und weniger Empfindlichkeit, aber keine leichteren Landungen (er hatte alle Level nach einigen Versuchen geschafft). Die Banden sind entfernt.
+- Schwung: Kraftlimit 5000, Zeigertempo höchstens 750 px/s mit stärkerer Glättung, Griff 2,6 Hz und Dämpfung 0,7. Harte Wischer geben jetzt etwa 600 px/s mit, egal wie schnell der Finger ist. Die Zufallswurf-Siegquote liegt mit etwa 1 % wieder auf dem Ausgangsniveau.
+- Neu: Flip-Bonus. Im Flug wird jede volle Umdrehung eingeblendet (+1 FLIP!, +2 DOPPEL! …), mit steigendem Wackeln und Zoom über eine Effektkamera (`scripts/fx.gd`). Beim Landen gibt es ab zwei Flips Bonus-Aura. Details: [Variantenseite](CLAUDE_VARIANTE.md).
+- Tests: 47 von 47 bestanden. Der Banden-Test ist durch einen Test der Wischer-Bremse ersetzt, neu sind Flip-Bonus und Einblendung. Wie sich die Effekte anfühlen, prüft donfluxxo.
+
+## 2026-12-11 · Claude Code · Claude-Variante: Menü, Rekorde, Schwierigkeit, Wasserfläche
+
+- donfluxxo hat eine Ideensammlung geschickt und mich die Reihenfolge entscheiden lassen. Jetzt umgesetzt habe ich, was das Spiel sofort runder macht und klein bleibt: Titel und Menü, Rekorde pro Level und Schwierigkeit, einstellbare Schwierigkeit (nur Wertung, nicht Physik) und Wasser als geglättete Fläche wie in den Konzeptskizzen. Sound, weitere Level, umfallende Objekte und der Computer-wirft-Modus stehen mit Einordnung im [Ideen-Backlog](../design/IDEEN.md).
+- Neue Dateien: `scripts/menu.gd`, `scripts/save_data.gd`. Die Tests schreiben in eine eigene Speicherdatei und starten ohne Menü.
+- Tests: 56 von 56 bestanden (Godot 4.8 headless), dazu gerenderte Screenshots unter xvfb geprüft. Performance der Wasserfläche auf dem Handy ist ungemessen.
+
+## 2026-12-11 · Claude Code · Claude-Variante: Modi, Griff-Raster, Rogue, etwas leichter
+
+- donfluxxo wollte es etwas leichter, aber nicht so, dass es immer klappt. Zusätzlich soll die Schwierigkeit mehr als nur die Wertung ändern, der Griff auf ein grobes Raster (~50 Punkte) einrasten und das bisherige Verhalten als Modus „Rogue“ bleiben.
+- Umgesetzt: eine griffige Sohle (Drehdämpfung nur bei Kontakt, keine Aufrichthilfe), Toleranz Normal 15°, ein Raster mit 45 Griffpunkten und vier Modi mit gestaffelter Sohle, Raster und Wertung. Rogue entspricht dem ersten Stand. Tabelle und Messwerte: [Variantenseite](CLAUDE_VARIANTE.md).
+- Verworfen nach Messung: Wasser-Auflösung je Modus (15/22/27 Partikel, trägeres Wasser). Die Streuung gleicher Würfe blieb gleich, und das Erfolgsfenster staffelte sich nicht sauber. Ebenfalls verworfen: tieferer Schwerpunkt und null Abprall, weil das Erfolgsfenster am Boden dadurch kleiner wurde. Neues Werkzeug `tests/spread_check.gd`.
+- Tests: 59 von 59 bestanden. Touch mit dem Daumen testet donfluxxo.
+
+
+## 2026-12-11 · Claude Code · Claude-Variante: Web-Export fürs Handy
+
+- donfluxxo wollte einen Web-Export und eine Anleitung zum Testen auf dem Handy.
+- Neu: Preset „Web“ ohne Threads (`game_v-claude/export_presets.cfg`), `build/` ist ignoriert. HUD-Knöpfe ohne Sonderzeichen, weil die Web-Schrift ☰ ◀ ↺ ▶ nicht kennt. Anleitung auf der [Variantenseite](CLAUDE_VARIANTE.md#web-export-und-handy-test).
+- Ein Claude-Artifact als Link ging nicht, weil `.pck`-Dateien dort nicht ausgeliefert werden. GitHub Pages ist für das private Repo nicht aktiv. Das Zip liegt deshalb in den Projektdateien, zum Hochladen auf itch.io oder Netlify Drop.
+- Geprüft: 59 von 59 Tests, Build lädt in Chromium mit Handy-Emulation, Touch-Wurf funktioniert. Echtes Handy ungetestet.
+
+## 2026-12-11 · Claude Code · Claude-Variante: Sound, Highscore, weniger Text, Wasser-Shader
+
+- donfluxxo testet auf itch.io und wollte als Polish: Sound (unbedingt), Highscores, weniger Infos (im Menü keine Modus-Beschreibungen), Ton-Schalter, Wasser so smooth wie in Codex' Version und nach Erfolg/Fail irgendwo tippen zum Neustart. Schriften bleiben wie sie sind (donfluxxo hat das zurückgenommen).
+- Umgesetzt: zehn synthetische Klänge (`tools/make_sfx.py`, `scripts/sfx.gd`), „Ton: an/aus“ im Menü (gespeichert), Highscore je Modus im Menü, HUD nur noch mit Level, Ziel, Aura und Rekord, Debug auf F3. Wasser per Dichte-Shader nach dem Vorbild von `game/shaders/water_surface.gdshader`; die alte Polygon-Fläche ist entfernt. Tippen nach dem Ergebnis startet neu.
+- Tests: 67 von 67 bestanden. Neuer Web-Export geprüft in Chromium mit Handy-Emulation. Wie die Klänge auf dem Handy klingen, ist ungetestet.
+
+## 2026-12-13 · Claude Code · Claude-Variante: Landehilfe, Kamera, Musik, Ruhe-Erkennung
+
+- Spieltest-Feedback von donfluxxo: Leicht/Normal viel zu schwer (Schwer/Rogue bleiben), Flasche fliegt ständig aus dem Bild, Hintergrundmusik gewünscht, zweimal falsche Wertung auf der Kante (Fail, obwohl sie zurückkippte; Sieg, obwohl sie danach umfiel).
+- Umgesetzt: Landehilfe in Leicht (bis 45°) und Normal (bis 33°), Normal-Sohle 8, Leicht-Toleranz 15° statt 20° (20° lag fast am Kippwinkel der Flasche). Kamera folgt weich auf der x-Achse, Boden auf 3600 px verlängert. Synthetischer Musik-Loop (`tools/make_music.py`) mit eigenem Bus und Schalter. Wertung erst, wenn sich die Lage im Ruhefenster um weniger als 2° ändert; Fail braucht mindestens 1 s Ruhe.
+- Messungen auf der [Variantenseite](CLAUDE_VARIANTE.md). Neuer Test „Urteil = Endlage“ (70 Kanten-Landungen je Modus); mit den alten Leicht-Werten fand er einen falschen Fail. Neues Werkzeug `tests/window_sweep.gd`.
+- Tests: 76 von 76 bestanden. Web-Export in Chromium mit Handy-Emulation geprüft. Wie Musik und Landehilfe sich anfühlen, prüft donfluxxo.
+
+## 2026-12-13 · Claude Code · Claude-Variante: zehn Level, Freikaufen, Quote, itch.io-Bilder
+
+- donfluxxo findet es releasefähig und wünscht Screenshots für itch.io, mehr Level und einen Fortschritt: Aura sammeln, Level freikaufen. Die Quote ist auf donfluxxos Wunsch Treffer durch Würfe, nicht zeitbasiert. Online-Highscores werden erst besprochen.
+- Neu: fünf Level (Randvoll, Bücherstapel, Rollwagen, Regal, Endgegner) mit den Bauteilen `books` (lose RigidBodies) und `cart` (AnimatableBody, Kontaktgeschwindigkeit geht in die Ruhe-Prüfung). Aura-Konto, Kaufen der Reihe nach, Quote je Modus und „Fortschritt löschen“ in `save_data.gd`; Levelwahl zweispaltig mit Preisen.
+- Neues Werkzeug `tests/itch_shots.gd` für Werbebilder in 1080 × 1920.
+- Tests: 101 von 101 bestanden, darunter je ein gefundener Sieg für alle zehn Level.
+
+## 2026-12-13 · Claude Code · Claude-Variante: Online-Bestenliste (SilentWolf)
+
+- donfluxxo hat sich für SilentWolf entschieden. Eingebaut: Bestenliste im Menü mit Nickname (Zufallsname möglich), Eintragen des Modus-Highscores mit Quote als Zusatzinfo, Top 10. Eigener schlanker Client (`scripts/online_scores.gd`), der die Anfrage wie das offizielle Plugin aufbaut (inklusive Prüfsumme).
+- Der Key liegt nur in `game_v-claude/secrets/silentwolf.cfg` (gitignored) und wird per `include_filter` exportiert. Virtuelle Tastatur im Web-Preset eingeschaltet.
+- Nicht live getestet: Die Cloud-Umgebung erreicht `api.silentwolf.com` nicht. Offline-Tests für Anfrage und Antwort: 108 von 108 bestanden.
+
+## 2026-12-13 · Claude Code · Repo für Public vorbereitet
+
+- Auf donfluxxos Wunsch Historie bereinigt (`git filter-repo`): `Vorbereitung-chatgpt/` (Konzeptchat, fremdes Paper-PDF, Skizzen) aus allen Commits entfernt, Autor-Mail auf GitHub-noreply umgestellt. Alle drei Branches per Force-Push ersetzt. Vorher: keine Keys oder Passwörter in der Historie gefunden.
+- Toter Link im README entfernt. `main` hat denselben Link noch, bis dieser Branch gemergt ist.

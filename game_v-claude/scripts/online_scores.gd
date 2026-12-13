@@ -1,0 +1,150 @@
+class_name OnlineScores
+extends Node
+## Online-Bestenliste über SilentWolf (https://silentwolf.com), ohne Login, nur mit Nickname.
+## Schlanker eigener Client statt des ganzen Plugins: nur Score eintragen und Top-Liste holen.
+## Zugangsdaten liegen in res://secrets/silentwolf.cfg (nicht im Git-Repo, siehe README).
+## Fehlt die Datei, ist die Bestenliste einfach ausgeblendet.
+##
+## Achtung: In einem Web-Build ist der Key immer auslesbar. SilentWolf ist dafür gebaut, schützt
+## aber nicht vor gefälschten Scores. Für ein Hobby-Projekt reicht das.
+
+signal scores_loaded(entries: Array)
+signal submitted(ok: bool)
+signal failed(message: String)
+
+const CONFIG_PATH := "res://secrets/silentwolf.cfg"
+const API := "https://api.silentwolf.com"
+const BOARD := "main"
+## Wird als Plugin-Version mitgeschickt; die API verlangt den Header.
+const CLIENT_VERSION := "0.9.7"
+
+var api_key := ""
+var game_id := ""
+var _get: HTTPRequest
+var _post: HTTPRequest
+
+
+func _ready() -> void:
+	load_config(CONFIG_PATH)
+	_get = HTTPRequest.new()
+	_post = HTTPRequest.new()
+	_get.timeout = 10.0
+	_post.timeout = 10.0
+	add_child(_get)
+	add_child(_post)
+	_get.request_completed.connect(_on_get_done)
+	_post.request_completed.connect(_on_post_done)
+
+
+func load_config(path: String) -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return
+	api_key = str(cfg.get_value("silentwolf", "api_key", ""))
+	game_id = str(cfg.get_value("silentwolf", "game_id", ""))
+
+
+func available() -> bool:
+	return api_key != "" and game_id != ""
+
+
+func _headers(json := false) -> PackedStringArray:
+	var h := PackedStringArray()
+	if json:
+		h.append("Content-Type: application/json")
+	h.append("x-api-key: " + api_key)
+	h.append("x-sw-game-id: " + game_id)
+	h.append("x-sw-plugin-version: " + CLIENT_VERSION)
+	h.append("x-sw-godot-version: " + Engine.get_version_info().string)
+	return h
+
+
+## Baut die Anfrage wie das offizielle Plugin, inklusive Prüfsumme über Name, Score und Zeitstempel.
+func build_submit(player_name: String, score: int, metadata: Dictionary, timestamp: int, score_id: String) -> Dictionary:
+	var payload := {
+		"score_id": score_id,
+		"player_name": player_name,
+		"game_id": game_id,
+		"score": score,
+		"ldboard_name": BOARD,
+		"metadata": metadata,
+	}
+	var headers := _headers(true)
+	headers.append("x-sw-act-tmst: " + str(timestamp))
+	headers.append("x-sw-act-dig: " + (player_name + str(score) + str(timestamp)).md5_text())
+	return {"url": API + "/save_score", "headers": headers, "body": JSON.stringify(payload)}
+
+
+func build_fetch(maximum: int) -> Dictionary:
+	return {"url": "%s/get_scores/%s?max=%d&ldboard_name=%s&period_offset=0" % [API, game_id, maximum, BOARD], "headers": _headers()}
+
+
+## Antwort von get_scores in eine schlichte Liste übersetzen.
+static func parse_scores(body: String) -> Array:
+	var json := JSON.new()
+	if json.parse(body) != OK:
+		return []
+	var data: Variant = json.data
+	if typeof(data) != TYPE_DICTIONARY or not data.get("success", false):
+		return []
+	var out := []
+	for s in data.get("top_scores", []):
+		var meta: Dictionary = s.get("metadata", {}) if typeof(s.get("metadata", {})) == TYPE_DICTIONARY else {}
+		out.append({"name": str(s.get("player_name", "?")), "score": int(s.get("score", 0)), "meta": meta})
+	return out
+
+
+func fetch(maximum := 10) -> void:
+	if not available():
+		failed.emit("Bestenliste nicht eingerichtet")
+		return
+	var r := build_fetch(maximum)
+	_get.cancel_request()
+	if _get.request(r.url, r.headers) != OK:
+		failed.emit("Keine Verbindung")
+
+
+func submit(player_name: String, score: int, metadata: Dictionary) -> void:
+	if not available():
+		failed.emit("Bestenliste nicht eingerichtet")
+		return
+	# Zeitstempel wie im Plugin: Millisekunden-Anteil der aktuellen Sekunde.
+	var now := Time.get_unix_time_from_system()
+	var ts := int(round((now - floorf(now)) * 1000.0))
+	var r := build_submit(player_name, score, metadata, ts, _uuid())
+	_post.cancel_request()
+	if _post.request(r.url, r.headers, HTTPClient.METHOD_POST, r.body) != OK:
+		failed.emit("Keine Verbindung")
+
+
+func _on_get_done(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		failed.emit("Bestenliste nicht erreichbar (%d)" % code)
+		return
+	scores_loaded.emit(parse_scores(body.get_string_from_utf8()))
+
+
+func _on_post_done(result: int, code: int, _h: PackedStringArray, _body: PackedByteArray) -> void:
+	var ok := result == HTTPRequest.RESULT_SUCCESS and code == 200
+	submitted.emit(ok)
+	if not ok:
+		failed.emit("Eintragen fehlgeschlagen (%d)" % code)
+
+
+static func _uuid() -> String:
+	var b := PackedByteArray()
+	for i in 16:
+		b.append(randi() % 256)
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	var h := b.hex_encode()
+	return "%s-%s-%s-%s-%s" % [h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20, 12)]
+
+
+## Lustige Zufallsnamen, damit niemand tippen muss.
+const NAME_A := ["Flaschen", "Aura", "Deckel", "Wasser", "Flip", "Sigma", "Plastik", "Wipp"]
+const NAME_B := ["Gott", "Lord", "Bro", "Kaiser", "Gremlin", "Profi", "Legende", "Goblin"]
+
+
+static func random_name() -> String:
+	return "%s%s%d" % [NAME_A.pick_random(), NAME_B.pick_random(), randi_range(1, 99)]
