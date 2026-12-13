@@ -26,6 +26,12 @@ extends RigidBody2D
 ## die Richtung der Drehung bleibt erhalten. 0 = aus. (Spieltest-Wunsch "etwas leichter")
 @export var contact_angular_damp := 6.0
 
+## Landehilfe (nur Leicht/Normal): Steht die Flasche mit dem Boden auf und ist weniger als
+## assist_angle_deg gekippt, zieht eine weiche Feder sie aufrecht. 0 = aus (Schwer, Rogue).
+## Spieltest 2026-12-13: "auch wenn man nicht so gut ist, sollte man manchmal gewinnen".
+@export var assist_angle_deg := 0.0
+@export var assist_strength := 0.0
+
 @export_group("Simulation")
 @export var substeps := 2
 
@@ -113,6 +119,8 @@ func apply_mode(cfg: Dictionary) -> void:
 	water.radius = cfg.spacing * 0.5
 	water.wall_friction = cfg.wall_friction
 	contact_angular_damp = cfg.contact_damp
+	assist_angle_deg = cfg.get("assist_angle", 0.0)
+	assist_strength = cfg.get("assist", 0.0)
 	setup_water(water.fill)
 
 
@@ -245,6 +253,9 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	if not held and contact_angular_damp > 0.0 and state.get_contact_count() > 0:
 		w /= 1.0 + contact_angular_damp * dt
 
+	if not held and assist_strength > 0.0:
+		w = _landing_assist(state, w, dt)
+
 	if not (v.is_finite() and is_finite(w)):
 		# Notbremse: sollte nie passieren. Lieber zurücksetzen als mit NaN weiterrechnen.
 		push_warning("Bottle: ungültige Geschwindigkeit, setze zurück")
@@ -262,6 +273,28 @@ func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 			"point": state.get_contact_collider_position(i),
 			"collider_velocity": state.get_contact_collider_velocity_at_position(i),
 		})
+
+
+## Weiche Aufrichtfeder, solange der Flaschenboden auf etwas steht. Bezug ist die Drehung der
+## Unterlage (Wippe), sonst die Welt. Gekritisch gedämpft, damit nichts nachschwingt.
+func _landing_assist(state: PhysicsDirectBodyState2D, w: float, dt: float) -> float:
+	var support_rot := 0.0
+	var on_bottom := false
+	for i in state.get_contact_count():
+		if state.get_contact_local_shape(i) != BottleShape.SHAPE_BODY:
+			continue
+		on_bottom = true
+		var other := state.get_contact_collider_object(i)
+		if other is Node2D:
+			support_rot = (other as Node2D).global_rotation
+	if not on_bottom:
+		return w
+	var tilt := angle_difference(support_rot, state.transform.get_rotation())
+	if absf(tilt) > deg_to_rad(assist_angle_deg):
+		return w
+	var k := assist_strength
+	var c := 2.0 * sqrt(k)
+	return w + (-k * tilt - c * w) * dt
 
 
 func _process(_delta: float) -> void:

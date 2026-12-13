@@ -15,10 +15,12 @@ const DIFFICULTY_NAMES := ["Leicht", "Normal", "Schwer", "Rogue"]
 ## Rogue ist der Stand vom ersten Anspielen: frei greifen, 27 lebhafte Partikel, keine Sohle.
 ## Alle Werte sind Startwerte (Annahme), gemessen mit tests/spread_check.gd.
 const DIFFICULTY_SETTINGS := [
-	{"tolerance": 20.0, "hold": 0.45, "airtime": 0.1, "aura": 0.5,
-		"grid": true, "spacing": 9.0, "wall_friction": 0.12, "contact_damp": 12.0},
+	{"tolerance": 15.0, "hold": 0.5, "airtime": 0.1, "aura": 0.5,
+		"grid": true, "spacing": 9.0, "wall_friction": 0.12, "contact_damp": 12.0,
+		"assist_angle": 45.0, "assist": 110.0},
 	{"tolerance": 15.0, "hold": 0.6, "airtime": 0.15, "aura": 1.0,
-		"grid": true, "spacing": 9.0, "wall_friction": 0.12, "contact_damp": 6.0},
+		"grid": true, "spacing": 9.0, "wall_friction": 0.12, "contact_damp": 8.0,
+		"assist_angle": 33.0, "assist": 75.0},
 	{"tolerance": 9.0, "hold": 0.8, "airtime": 0.3, "aura": 1.5,
 		"grid": true, "spacing": 9.0, "wall_friction": 0.12, "contact_damp": 2.0},
 	{"tolerance": 12.0, "hold": 0.7, "airtime": 0.15, "aura": 2.0,
@@ -34,6 +36,12 @@ var hold_time := 0.6
 var min_airtime := 0.15
 var min_rotation_deg := 150.0
 var timeout := 7.0
+## Ruhe heißt auch: die Lage ändert sich nicht. Kippt die Flasche langsam (Kante, griffige Sohle),
+## startet die Ruhe-Uhr neu. Spieltest 2026-12-13: Sieg vergeben, obwohl sie danach umfiel, und umgekehrt.
+var rest_drift_deg := 2.0
+## Ein Fail braucht längere Ruhe als ein Sieg, damit eine wackelnde Flasche auf der Kante nicht zu früh verliert.
+var fail_rest_time := 1.0
+var _pose_ref := 0.0
 
 var state: State = State.READY
 var reason := ""
@@ -75,6 +83,7 @@ func on_release() -> void:
 	since_release = 0.0
 	_hold = 0.0
 	_rest = 0.0
+	_pose_ref = 0.0
 
 
 ## Volle Umdrehungen seit dem Loslassen, live im Flug. 20° Kulanz, damit ein knapper Flip zählt.
@@ -139,6 +148,15 @@ func update(dt: float, rotation: float, lin_vel: Vector2, ang_vel: float, rotati
 	var inverted := tilt > PI - tol
 	var flipped := airtime >= min_airtime and absf(total_rotation) >= deg_to_rad(min_rotation_deg)
 
+	# Lage über das ganze Ruhefenster vergleichen, nicht nur das momentane Tempo.
+	if _hold == 0.0 and _rest == 0.0:
+		_pose_ref = rotation
+	elif absf(angle_difference(_pose_ref, rotation)) > deg_to_rad(rest_drift_deg):
+		_hold = 0.0
+		_rest = 0.0
+		_pose_ref = rotation
+		return
+
 	var candidate := false
 	if quiet and not touches_other:
 		if upright and on_bottom:
@@ -157,7 +175,7 @@ func update(dt: float, rotation: float, lin_vel: Vector2, ang_vel: float, rotati
 
 	if quiet:
 		_rest += dt
-		if _rest >= hold_time:
+		if _rest >= maxf(hold_time, fail_rest_time):
 			if candidate:
 				_finish(State.FAIL, "Zu wenig Drehung")
 			elif upright or inverted:

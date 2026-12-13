@@ -23,8 +23,8 @@ static func all() -> Array:
 ## Baut die Level-Physik unter parent. Ziel-Körper tragen meta "target" = true.
 static func build(def: Dictionary, parent: Node2D) -> void:
 	var floor_is_target: bool = def.props.is_empty()
-	var floor_body := _static_rect(Rect2(-600, FLOOR_Y, 1800, 1200), floor_is_target)
-	floor_body.add_child(PaintShape.new().setup(Paint.rect_points(Rect2(-600, FLOOR_Y, 1800, 1200)), Color("#efe4cf"), 11))
+	var floor_body := _static_rect(Rect2(-1500, FLOOR_Y, 3600, 1200), floor_is_target)
+	floor_body.add_child(PaintShape.new().setup(Paint.rect_points(Rect2(-1500, FLOOR_Y, 3600, 1200)), Color("#efe4cf"), 11))
 	parent.add_child(floor_body)
 	var seed_value := 20
 	for prop in def.props:

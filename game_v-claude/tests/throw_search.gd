@@ -16,6 +16,8 @@ func _run() -> void:
 	var level := int(OS.get_environment("LEVEL")) if OS.get_environment("LEVEL") != "" else 0
 	var n := int(OS.get_environment("N")) if OS.get_environment("N") != "" else 120
 	await lab.start(level)
+	if OS.get_environment("MODE") != "":
+		lab.game.set_mode(int(OS.get_environment("MODE")))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	var counts := {}

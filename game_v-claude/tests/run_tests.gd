@@ -45,6 +45,8 @@ func _run() -> void:
 	test_water_surface()
 	await test_grab_grid()
 	await test_polish()
+	await test_verdict_matches_final_pose()
+	await test_camera_follow()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
 	# Spiel vor dem Beenden abbauen, damit laufende Klänge sauber gestoppt sind.
 	lab.game.queue_free()
@@ -526,3 +528,64 @@ func test_polish() -> void:
 	check("Ton aus wird gespeichert", Sfx.muted and bool(g.save.get_setting("muted", false)) and AudioServer.is_bus_mute(0))
 	g.menu._toggle_sound()
 	check("Ton wieder an", not Sfx.muted and not AudioServer.is_bus_mute(0))
+	check("Musik läuft als Schleife auf eigenem Bus", g.sfx.music.bus == "Music" and (g.sfx.music.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	g.menu._toggle_music()
+	var mi := AudioServer.get_bus_index("Music")
+	check("Musik aus wird gespeichert, Effekte bleiben an", AudioServer.is_bus_mute(mi) and bool(g.save.get_setting("music_muted", false)) and not AudioServer.is_bus_mute(0))
+	g.menu._toggle_music()
+
+
+## Spieltest 2026-12-13: Sieg vergeben, obwohl die Flasche danach umfiel, und umgekehrt.
+## Landungen auf der Kante in allen Modi: Das Urteil muss zur Lage passen, in der sie am Ende liegt.
+func test_verdict_matches_final_pose() -> void:
+	print("Urteil passt zur Endlage (Kanten-Landungen)")
+	await lab.start(0)
+	var g = lab.game
+	var b: Bottle = g.bottle
+	for m in 4:
+		g.set_mode(m)
+		var wrong := []
+		var n := 0
+		for tilt_deg in range(4, 44, 3):
+			for w in [-3.0, -1.5, 0.0, 1.5, 3.0]:
+				g.new_attempt()
+				await lab.ticks(2)
+				var tilt := deg_to_rad(tilt_deg)
+				var pos := Vector2(300, Levels.FLOOR_Y - 92)
+				b.reset_to(Transform2D(tilt, pos), Vector2(0, 150), w)
+				g._last_pos = pos
+				g._last_rot = tilt
+				g.judge.on_release()
+				g.judge.airtime = 1.0
+				g.judge.total_rotation = TAU
+				var waited := 0
+				while not g.judge.is_result() and waited < 900:
+					await physics_frame
+					waited += 1
+				var verdict: int = g.judge.state
+				var reason: String = g.judge.reason
+				g._fail_timer = -1.0  # kein automatischer Neustart, wir wollen die Endlage sehen
+				await lab.ticks(300)
+				var final_tilt := absf(angle_difference(0.0, b.rotation))
+				var upright_now := final_tilt < deg_to_rad(g.judge.upright_tolerance_deg)
+				var won := verdict == LandingJudge.State.WIN
+				n += 1
+				if won != upright_now:
+					wrong.append("%d°/%.1f: %s (%s nach %.2f s), am Ende %.0f°" % [tilt_deg, w, LandingJudge.State.keys()[verdict], reason, waited / 120.0, rad_to_deg(final_tilt)])
+		check("%s: Urteil = Endlage" % LandingJudge.DIFFICULTY_NAMES[m], wrong.is_empty(), "%d Landungen, falsch: %s" % [n, str(wrong)])
+	g.set_mode(LandingJudge.Difficulty.NORMAL)
+
+
+func test_camera_follow() -> void:
+	print("Kamera folgt auf der x-Achse")
+	await lab.start(0)
+	var g = lab.game
+	var home: float = g.fx.position.x
+	var r: Dictionary = await lab.drop(Levels.START + Vector2(0, -100), 0.0, Vector2(900, -500), 1.0)
+	var cam_x: float = g.fx.position.x
+	var bx: float = g.bottle.global_position.x
+	check("Weiter Wurf landet nicht mehr aus dem Bild", r.reason != "Aus dem Bild", "%s / %s bei x=%.0f" % [r.state, r.reason, bx])
+	check("Kamera hält die Flasche im Bild", absf(cam_x - bx) < 270.0 and cam_x > home + 100.0, "Kamera %.0f, Flasche %.0f" % [cam_x, bx])
+	g.new_attempt()
+	await lab.ticks(240)
+	check("Neuer Versuch: Kamera gleitet zurück", absf(g.fx.position.x - home) < 5.0, "%.1f gegen %.1f" % [g.fx.position.x, home])

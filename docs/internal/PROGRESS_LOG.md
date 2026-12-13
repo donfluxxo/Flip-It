@@ -62,3 +62,10 @@
 - donfluxxo testet auf itch.io und wollte als Polish: Sound (unbedingt), Highscores, weniger Infos (im Menü keine Modus-Beschreibungen), Ton-Schalter, Wasser so smooth wie in Codex' Version und nach Erfolg/Fail irgendwo tippen zum Neustart. Schriften bleiben wie sie sind (donfluxxo hat das zurückgenommen).
 - Umgesetzt: zehn synthetische Klänge (`tools/make_sfx.py`, `scripts/sfx.gd`), „Ton: an/aus“ im Menü (gespeichert), Highscore je Modus im Menü, HUD nur noch mit Level, Ziel, Aura und Rekord, Debug auf F3. Wasser per Dichte-Shader nach dem Vorbild von `game/shaders/water_surface.gdshader`; die alte Polygon-Fläche ist entfernt. Tippen nach dem Ergebnis startet neu.
 - Tests: 67 von 67 bestanden. Neuer Web-Export geprüft in Chromium mit Handy-Emulation. Wie die Klänge auf dem Handy klingen, ist ungetestet.
+
+## 2026-12-13 · Claude Code · Claude-Variante: Landehilfe, Kamera, Musik, Ruhe-Erkennung
+
+- Spieltest-Feedback von donfluxxo: Leicht/Normal viel zu schwer (Schwer/Rogue bleiben), Flasche fliegt ständig aus dem Bild, Hintergrundmusik gewünscht, zweimal falsche Wertung auf der Kante (Fail, obwohl sie zurückkippte; Sieg, obwohl sie danach umfiel).
+- Umgesetzt: Landehilfe in Leicht (bis 45°) und Normal (bis 33°), Normal-Sohle 8, Leicht-Toleranz 15° statt 20° (20° lag fast am Kippwinkel der Flasche). Kamera folgt weich auf der x-Achse, Boden auf 3600 px verlängert. Synthetischer Musik-Loop (`tools/make_music.py`) mit eigenem Bus und Schalter. Wertung erst, wenn sich die Lage im Ruhefenster um weniger als 2° ändert; Fail braucht mindestens 1 s Ruhe.
+- Messungen auf der [Variantenseite](CLAUDE_VARIANTE.md). Neuer Test „Urteil = Endlage“ (70 Kanten-Landungen je Modus); mit den alten Leicht-Werten fand er einen falschen Fail. Neues Werkzeug `tests/window_sweep.gd`.
+- Tests: 76 von 76 bestanden. Web-Export in Chromium mit Handy-Emulation geprüft. Wie Musik und Landehilfe sich anfühlen, prüft donfluxxo.

@@ -7,6 +7,7 @@ signal play_requested(level: int)
 signal difficulty_changed(difficulty: int)
 signal reset_records_requested
 signal mute_changed(muted: bool)
+signal music_changed(muted: bool)
 
 var levels: Array = []
 var save: SaveData
@@ -24,6 +25,8 @@ var _reset_armed := false
 var _highscore: Label
 var _sound_button: Button
 var muted := false
+var music_muted := false
+var _music_button: Button
 
 
 func _init(level_defs: Array, save_data: SaveData) -> void:
@@ -69,6 +72,15 @@ func _ready() -> void:
 	_sound_button.offset_bottom = 68
 	_sound_button.add_theme_font_size_override("font_size", 20)
 	_root.add_child(_sound_button)
+	# Musik getrennt schaltbar, klein oben links.
+	_music_button = _big_button("", _toggle_music)
+	_music_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_music_button.offset_left = 16
+	_music_button.offset_right = 170
+	_music_button.offset_top = 16
+	_music_button.offset_bottom = 68
+	_music_button.add_theme_font_size_override("font_size", 20)
+	_root.add_child(_music_button)
 
 	_level_page = _page()
 	_level_page.add_child(_label("Level & Rekorde", 48))
@@ -136,6 +148,7 @@ func refresh() -> void:
 	var total := save.highscore(difficulty, levels.size())
 	_highscore.text = "Highscore %s: %d" % [LandingJudge.DIFFICULTY_NAMES[difficulty], total] if total > 0 else ""
 	_sound_button.text = "Ton: aus" if muted else "Ton: an"
+	_music_button.text = "Musik: aus" if music_muted else "Musik: an"
 	for c in _level_list.get_children():
 		c.queue_free()
 	for i in levels.size():
@@ -171,6 +184,12 @@ func _cycle_difficulty() -> void:
 func _toggle_sound() -> void:
 	muted = not muted
 	mute_changed.emit(muted)
+	refresh()
+
+
+func _toggle_music() -> void:
+	music_muted = not music_muted
+	music_changed.emit(music_muted)
 	refresh()
 
 

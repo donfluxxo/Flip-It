@@ -22,9 +22,11 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 | Wasser | 27 Partikel bei 30 %, zweiseitig mit der Flasche gekoppelt, A/B-Schalter. Gezeichnet per Shader als weiche Dichtefläche über den Partikeln mit heller Kante, wie in Codex' `game/` (`shaders/water_surface.gdshader`) |
 | Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Modus Leicht/Normal/Schwer/Rogue, Highscore des Modus, Rekorde löschen, „Ton: an/aus“ oben rechts. Ohne Erklärtexte. „Menü“ im HUD öffnet es |
 | Rekorde | Pro Level und Schwierigkeit: bester Einzelwurf in Aura, meiste Flips, Siege und Deckel. Gespeichert in `user://flip_it_claude.cfg`. „NEUER REKORD!“ mit Fanfare beim Brechen. Highscore je Modus = Summe der besten Würfe aller Level, steht im Menü |
-| Wertung | READY → HELD → FLYING → WIN / MEGA WIN / FAIL mit Grund („Umgefallen“, „Daneben“, „Zu wenig Drehung“, „Aus dem Bild“, „Zu lange unterwegs“) |
+| Wertung | READY → HELD → FLYING → WIN / MEGA WIN / FAIL. Gewertet wird erst, wenn sich die Lage im ganzen Ruhefenster um weniger als 2° ändert. Ein Fail braucht mindestens 1 s Ruhe, damit eine Flasche auf der Kante nicht zu früh verliert. Gründe („Umgefallen“, „Daneben“, „Zu wenig Drehung“, „Aus dem Bild“, „Zu lange unterwegs“) |
 | Level | 1 Boden · 2 Tisch · 3 Hocker · 4 Wippe · 5 Tisch mit 15 % Wasser |
 | HUD | Nur Level, Ziel, Aura und Level-Rekord. Ergebnisbanner mit kurzem Pop, vier Knöpfe |
+| Kamera | Folgt der Flasche weich auf der x-Achse, sobald sie fliegt. In einem Band von ±140 px um die Mitte bleibt sie stehen, danach zieht sie exponentiell nach (kein Ruckeln). Beim neuen Versuch gleitet sie zurück. „Aus dem Bild“ gibt es nur noch am Bodenende (über 1300 px weit weg) |
+| Musik | Ruhiger 40-s-Loop (96 BPM, C-Dur, Zupfarpeggio, Bass, Marimba, leise Percussion), synthetisch erzeugt mit `tools/make_music.py`. Eigener Bus und eigener Schalter „Musik: an/aus“ im Menü |
 | Sound | Synthetisch erzeugt (`tools/make_sfx.py`, keine fremden Samples): Knopf-Tick, Plastik-Knistern beim Greifen, Whoosh beim Wurf, Plopp und Schwappen beim Aufprall (lauter bei mehr Tempo), steigender Ton pro Flip, Glocke beim Stehen, Meme-Airhorn beim Deckel, „Wah wah wah“-Posaune beim Fail, Fanfare bei neuem Rekord. Ton aus wird gespeichert |
 | Witz | Aura statt Punkte: +500 für Stehen, +2000 für den Deckel, Abzug je nach Fail-Grund. Dazu ein zufälliger Spruch („Skill Issue.“, „Bro ist cooked.“, „Absolute Cinema.“) und Kommentare zu Serien. Ränge von NPC bis Final Boss |
 | Flip-Bonus | Jede volle Umdrehung im Flug blendet „+1 FLIP!“, „+2 DOPPEL!“, „+3 TRIPLE!“ … ein, jedes Mal größer, röter und schiefer. Dazu wackelt und zoomt die Kamera kurz, steigend mit der Zahl. Landet der Wurf, gibt es ab zwei Flips Bonus-Aura (2 → +400, 3 → +1200, 4 → +2400) |
@@ -61,14 +63,24 @@ Alles hier sind Startwerte ohne Spieltest:
 - **Sprüche und Aura-Werte** in `scripts/flavor.gd`, Slang-Stand Ende 2026. Sie sind reine Texte und leicht austauschbar.
 - **Modi** ändern Wertung und Physik:
 
-  | Modus | Griff | Sohle (Drehdämpfung bei Kontakt) | Kipptoleranz | Ruhezeit | Mindestflug | Aura |
-  | --- | --- | --- | --- | --- | --- | --- |
-  | Leicht | Raster | 12 | 20° | 0,45 s | 0,1 s | ×0,5 |
-  | Normal | Raster | 6 | 15° | 0,6 s | 0,15 s | ×1 |
-  | Schwer | Raster | 2 | 9° | 0,8 s | 0,3 s | ×1,5 |
-  | Rogue | frei | 0 | 12° | 0,7 s | 0,15 s | ×2 |
+  | Modus | Griff | Sohle (Drehdämpfung bei Kontakt) | Landehilfe | Kipptoleranz | Ruhezeit | Mindestflug | Aura |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Leicht | Raster | 12 | bis 45°, stark | 15° | 0,5 s | 0,1 s | ×0,5 |
+  | Normal | Raster | 8 | bis 33°, mittel | 15° | 0,6 s | 0,15 s | ×1 |
+  | Schwer | Raster | 2 | aus | 9° | 0,8 s | 0,3 s | ×1,5 |
+  | Rogue | frei | 0 | aus | 12° | 0,7 s | 0,15 s | ×2 |
 
-  Rogue entspricht dem Stand vom ersten Anspielen. Die „Sohle“ dämpft die Drehung nur, solange die Flasche etwas berührt und nicht gehalten wird. Sie richtet nichts auf. Auf Normal wurde das Erfolgsfenster am Tisch damit um etwa 60 % größer, am Boden blieb es gleich.
+  Rogue entspricht dem Stand vom ersten Anspielen. Die „Sohle“ dämpft die Drehung nur, solange die Flasche etwas berührt und nicht gehalten wird.
+  **Landehilfe** (seit Spieltest 2026-12-13, „auch auf Leicht viel zu schwer“): Steht die Flasche mit dem Boden auf und ist weniger als der Grenzwinkel gekippt, zieht eine kritisch gedämpfte Feder sie aufrecht (Bezug: Unterlage, also auch auf der Wippe). Der Deckel bekommt keine Hilfe. Gemessen mit `tests/window_sweep.gd` (65 ordentliche Würfe, Drehtempo und Abwurftempo im Raster):
+
+  | Modus | Boden vorher | Boden jetzt | Tisch vorher | Tisch jetzt |
+  | --- | --- | --- | --- | --- |
+  | Leicht | 5/65 | 31/65 | – | 16/65 |
+  | Normal | 4/65 | 15/65 | – | 7/65 |
+  | Schwer | 2/65 | 3/65 | – | 1/65 |
+  | Rogue | 1/65 | 2/65 | – | 1/65 |
+
+  Wild zufällige Handwürfe (`tests/throw_search.gd`, 150 Stück) am Boden: Leicht 7 %, Normal 5 %, vorher etwa 1 %.
 - **Wasser-Auflösung gemessen, nicht übernommen:** donfluxxos Idee war, über Partikelzahl oder Wasserverhalten reproduzierbarer zu werden. Mit `tests/spread_check.gd` (gleicher Wurf 16-mal, Start ±3 px, Tempo ±2 %) lag die Streuung des Drehtempos 0,4 s nach dem Loslassen bei 15, 22 und 27 Partikeln und mit trägerem Wasser gleich (etwa ±0,2 rad/s). Das Erfolgsfenster staffelte sich dabei nicht sauber. Die Streuung kommt vor allem aus der Hand, deshalb helfen Raster und Zeigerglättung mehr. Das Wasser ist in allen Modi gleich, die Felder dafür bleiben zum Ausprobieren.
 - **Wasserfläche:** Kreise um die Partikel werden vereinigt, geglättet und auf den Innenraum zugeschnitten. Das kostet etwa 1 ms pro Bild am Desktop. Auf dem Handy noch nicht gemessen.
 - **Timeout** 7 s, Level werden bei jedem Versuch neu aufgebaut (Wippe startet waagerecht).
@@ -82,7 +94,7 @@ Im Ordner `game_v-claude` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu G
 & $godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
 ```
 
-Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **67 von 67 bestanden** (Stand mit Sound, Neustart per Tippen und Wasser-Shader), ohne Fehler- oder Warnmeldungen:
+Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **76 von 76 bestanden** (Stand mit Landehilfe, Kamera, Musik und strengerer Ruhe-Erkennung), ohne Fehler- oder Warnmeldungen:
 
 - Alle 5 Level: Flasche steht 3 s ruhig am Start (Versatz unter 0,3 px), Wasser liegt unten.
 - Freier Flug: Wasser verschiebt sich relativ zur Flasche um 1 px (keine Extra-Schwerkraft).

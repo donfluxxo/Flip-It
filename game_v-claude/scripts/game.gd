@@ -61,6 +61,7 @@ func _ready() -> void:
 	bottle = Bottle.new()
 	add_child(bottle)
 	fx = Fx.new()
+	fx.follow_target = bottle
 	add_child(fx)
 	sfx = Sfx.new()
 	add_child(sfx)
@@ -79,10 +80,13 @@ func _ready() -> void:
 	menu.difficulty = judge.difficulty
 	menu.muted = bool(save.get_setting("muted", false))
 	Sfx.set_muted(menu.muted)
+	menu.music_muted = bool(save.get_setting("music_muted", false))
+	Sfx.set_music_muted(menu.music_muted)
 	add_child(menu)
 	menu.play_requested.connect(_start_from_menu)
 	menu.difficulty_changed.connect(_on_difficulty)
 	menu.mute_changed.connect(func(on): Sfx.set_muted(on); save.set_setting("muted", on))
+	menu.music_changed.connect(func(on): Sfx.set_music_muted(on); save.set_setting("music_muted", on))
 	menu.reset_records_requested.connect(func(): save.clear(); save.set_setting("difficulty", judge.difficulty); _update_record())
 	load_level(int(save.get_setting("last_level", 0)) % levels.size())
 	if show_menu_on_start:
@@ -295,6 +299,7 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("flip", -2.0, 1.0 + 0.12 * mini(flips - 1, 6))
 	if judge.state != before and judge.is_result():
 		_on_result()
+	fx.follow = judge.state == LandingJudge.State.FLYING or judge.is_result()
 
 	if _fail_timer > 0.0:
 		_fail_timer -= delta
@@ -348,7 +353,8 @@ func _raw_contact_info() -> Array:
 func _out_of_bounds() -> bool:
 	var vr := get_viewport_rect()
 	var p := bottle.global_position
-	return p.x < vr.position.x - 120 or p.x > vr.end.x + 120 or p.y > Levels.FLOOR_Y + 400
+	# Die Kamera folgt, deshalb zählt nur noch "ganz weit weg" (Bodenende) als aus dem Bild.
+	return p.x < vr.position.x - 1300 or p.x > vr.end.x + 1300 or p.y > Levels.FLOOR_Y + 400
 
 
 func _on_result() -> void:
@@ -404,4 +410,4 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	# Papierhintergrund kommt aus der Clear-Color; hier nur ein paar Doodle-Linien als Wandkante.
 	var vr := get_viewport_rect()
-	draw_line(Vector2(vr.position.x, Levels.FLOOR_Y - 330), Vector2(vr.end.x, Levels.FLOOR_Y - 330), Color(BottleShape.OUTLINE, 0.08), 2.0)
+	draw_line(Vector2(vr.position.x - 1500, Levels.FLOOR_Y - 330), Vector2(vr.end.x + 1500, Levels.FLOOR_Y - 330), Color(BottleShape.OUTLINE, 0.08), 2.0)
