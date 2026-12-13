@@ -18,3 +18,6 @@ mono_crash.*.json
 # Lokale Stände, nicht Teil des veröffentlichten Repos
 /_archiv/
 /public/
+
+# Builds gehören in GitHub-Releases, nicht ins Repo (enthalten den SilentWolf-Key)
+*.zip

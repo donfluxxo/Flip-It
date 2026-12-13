@@ -23,3 +23,7 @@ Für die Online-Bestenliste `game/secrets/silentwolf.example.cfg` nach `silentwo
 ## Dokumentation
 
 Entwurf, Technik und Entwicklungsverlauf stehen im [Projektwiki](docs/README.md).
+
+## Lizenz
+
+Flip It! steht unter der [GNU General Public License v3.0](LICENSE). Du darfst das Spiel nutzen, verändern und weitergeben, solange abgeleitete Versionen ebenfalls unter der GPL-3.0 mit Quellcode veröffentlicht werden. Die Godot Engine selbst steht unter der MIT-Lizenz.
