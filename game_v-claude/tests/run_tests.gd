@@ -47,6 +47,8 @@ func _run() -> void:
 	await test_polish()
 	await test_verdict_matches_final_pose()
 	await test_camera_follow()
+	await test_progress()
+	test_online_scores()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
 	# Spiel vor dem Beenden abbauen, damit laufende Klänge sauber gestoppt sind.
 	lab.game.queue_free()
@@ -313,8 +315,13 @@ func test_reachable_wins() -> void:
 		[0, 250.0, Vector2(330, 795), taus, wfs, dxs, 1.0, "WIN"],
 		[1, 60.0, Vector2(415, 585), taus, wfs, dxs, 1.0, "WIN"],
 		[2, 60.0, Vector2(412, 645), taus, wfs, dxs, 1.0, "WIN"],
-		[3, 60.0, Vector2(390, 671), taus, wfs, dxs, 1.0, "WIN"],
-		[4, 60.0, Vector2(415, 585), taus, wfs, dxs, 1.0, "WIN"],
+		[3, 60.0, Vector2(415, 585), taus, [1.3, 1.45, 1.6, 1.2, 1.75], dxs, 1.0, "WIN"],
+		[4, 60.0, Vector2(390, 671), taus, wfs, dxs, 1.0, "WIN"],
+		[5, 60.0, Vector2(360, 699), taus, wfs, dxs, 1.0, "WIN"],
+		[6, 60.0, Vector2(415, 585), taus, wfs, dxs, 1.0, "WIN"],
+		[7, 60.0, Vector2(380, 675), taus, wfs, dxs, 1.0, "WIN"],
+		[8, 60.0, Vector2(427, 465), taus, wfs, dxs, 1.0, "WIN"],
+		[9, 60.0, Vector2(390, 671), taus, wfs, dxs, 1.0, "WIN"],
 		[0, 150.0, Vector2(330, 794), [0.7, 0.8, 0.6], [1.1, 1.2, 1.0, 1.15, 1.05], [-40.0, -30.0, -50.0, -20.0], 0.5, "MEGA_WIN"],
 	]
 	for c in cases:
@@ -589,3 +596,67 @@ func test_camera_follow() -> void:
 	g.new_attempt()
 	await lab.ticks(240)
 	check("Neuer Versuch: Kamera gleitet zurück", absf(g.fx.position.x - home) < 5.0, "%.1f gegen %.1f" % [g.fx.position.x, home])
+
+
+func test_progress() -> void:
+	print("Fortschritt: Aura-Konto, Freikaufen, Quote")
+	var path := "user://test_progress.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var sd := SaveData.new(path)
+	var n := Levels.all().size()
+	check("Am Anfang ist nur Level 1 frei", sd.is_unlocked(0) and not sd.is_unlocked(1) and sd.next_locked(n) == 1)
+	check("Aura fällt nie unter 0", sd.add_aura(-300) == 0)
+	sd.add_aura(1200)
+	check("Nur das nächste Level ist kaufbar", not sd.buy(2, 0, n) and sd.buy(1, 1000, n) and sd.aura() == 200 and sd.is_unlocked(1), "Konto %d" % sd.aura())
+	check("Ohne genug Aura kein Kauf", not sd.buy(2, 2000, n) and not sd.is_unlocked(2))
+	sd.add_throw(1, true)
+	sd.add_throw(1, false)
+	sd.add_throw(1, false)
+	sd.add_throw(1, true)
+	var q := sd.quote(1)
+	check("Quote = Treffer durch Würfe", q.hits == 2 and q.throws == 4 and is_equal_approx(q.percent, 50.0), str(q))
+	sd.set_setting("muted", true)
+	sd.clear()
+	check("Fortschritt löschen behält Einstellungen", sd.aura() == 0 and not sd.is_unlocked(1) and bool(sd.get_setting("muted", false)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var costs := []
+	for d in Levels.all():
+		costs.append(int(d.get("cost", -1)))
+	var rising: bool = costs[0] == 0
+	for i in range(1, costs.size()):
+		rising = rising and costs[i] > costs[i - 1]
+	check("Level-Preise steigen", rising, str(costs))
+	# Im Spiel: Fail zieht ab, Sieg zählt in die Quote, < > überspringt gesperrte Level.
+	await lab.start(0)
+	var g = lab.game
+	g.save.add_aura(5000)
+	g.aura = g.save.aura()
+	await lab.drop(Levels.START + Vector2(0, -200), PI * 0.5, Vector2.ZERO, 0.0)
+	check("Fail zieht vom Konto ab und zählt als Wurf", g.save.aura() < 5000 and g.save.quote(g.judge.difficulty).throws == 1, "Konto %d" % g.save.aura())
+	g.load_level(0)
+	check("Weiter-Knopf überspringt gesperrte Level", g._step_unlocked(1) == 0)
+	g._buy_level(1)
+	check("Kaufen aus dem Menü schaltet frei und bucht ab", g.save.is_unlocked(1) and g._step_unlocked(1) == 1 and g.aura == g.save.aura())
+
+
+## Ohne Netz: Anfrage-Aufbau wie das offizielle SilentWolf-Plugin und Auswertung der Antwort.
+func test_online_scores() -> void:
+	print("Online-Bestenliste (ohne Netz)")
+	var o := OnlineScores.new()
+	o.load_config("res://does_not_exist.cfg")
+	check("Ohne Zugangsdaten ausgeblendet", not o.available())
+	o.api_key = "KEY"
+	o.game_id = "flipit"
+	var r := o.build_submit("AuraBro7", 4200, {"mode": "Normal", "quote": 31}, 123, "id-1")
+	var h: PackedStringArray = r.headers
+	var body: Dictionary = JSON.parse_string(r.body)
+	check("Eintragen: richtige Adresse, Key, Spiel und Prüfsumme", r.url.ends_with("/save_score") and "x-api-key: KEY" in h and "x-sw-game-id: flipit" in h \
+		and ("x-sw-act-dig: " + "AuraBro74200123".md5_text()) in h and "x-sw-act-tmst: 123" in h, str(h))
+	check("Eintragen: Name, Score, Quote im Body", body.player_name == "AuraBro7" and int(body.score) == 4200 and int(body.metadata.quote) == 31 and body.ldboard_name == "main")
+	var f := o.build_fetch(10)
+	check("Top-Liste: richtige Adresse", f.url.contains("/get_scores/flipit?max=10"), f.url)
+	var parsed := OnlineScores.parse_scores('{"success": true, "top_scores": [{"player_name": "A", "score": 900.0, "metadata": {"quote": 40}}, {"player_name": "B", "score": 500}]}')
+	check("Antwort wird gelesen", parsed.size() == 2 and parsed[0].name == "A" and parsed[0].score == 900 and parsed[0].meta.quote == 40 and parsed[1].meta.is_empty(), str(parsed))
+	check("Kaputte Antwort ergibt leere Liste", OnlineScores.parse_scores("kein json").is_empty())
+	check("Zufallsname", OnlineScores.random_name().length() >= 6)
+	o.free()

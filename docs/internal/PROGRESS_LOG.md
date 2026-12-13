@@ -69,3 +69,16 @@
 - Umgesetzt: Landehilfe in Leicht (bis 45°) und Normal (bis 33°), Normal-Sohle 8, Leicht-Toleranz 15° statt 20° (20° lag fast am Kippwinkel der Flasche). Kamera folgt weich auf der x-Achse, Boden auf 3600 px verlängert. Synthetischer Musik-Loop (`tools/make_music.py`) mit eigenem Bus und Schalter. Wertung erst, wenn sich die Lage im Ruhefenster um weniger als 2° ändert; Fail braucht mindestens 1 s Ruhe.
 - Messungen auf der [Variantenseite](CLAUDE_VARIANTE.md). Neuer Test „Urteil = Endlage“ (70 Kanten-Landungen je Modus); mit den alten Leicht-Werten fand er einen falschen Fail. Neues Werkzeug `tests/window_sweep.gd`.
 - Tests: 76 von 76 bestanden. Web-Export in Chromium mit Handy-Emulation geprüft. Wie Musik und Landehilfe sich anfühlen, prüft donfluxxo.
+
+## 2026-12-13 · Claude Code · Claude-Variante: zehn Level, Freikaufen, Quote, itch.io-Bilder
+
+- donfluxxo findet es releasefähig und wünscht Screenshots für itch.io, mehr Level und einen Fortschritt: Aura sammeln, Level freikaufen. Die Quote ist auf donfluxxos Wunsch Treffer durch Würfe, nicht zeitbasiert. Online-Highscores werden erst besprochen.
+- Neu: fünf Level (Randvoll, Bücherstapel, Rollwagen, Regal, Endgegner) mit den Bauteilen `books` (lose RigidBodies) und `cart` (AnimatableBody, Kontaktgeschwindigkeit geht in die Ruhe-Prüfung). Aura-Konto, Kaufen der Reihe nach, Quote je Modus und „Fortschritt löschen“ in `save_data.gd`; Levelwahl zweispaltig mit Preisen.
+- Neues Werkzeug `tests/itch_shots.gd` für Werbebilder in 1080 × 1920.
+- Tests: 101 von 101 bestanden, darunter je ein gefundener Sieg für alle zehn Level.
+
+## 2026-12-13 · Claude Code · Claude-Variante: Online-Bestenliste (SilentWolf)
+
+- donfluxxo hat sich für SilentWolf entschieden. Eingebaut: Bestenliste im Menü mit Nickname (Zufallsname möglich), Eintragen des Modus-Highscores mit Quote als Zusatzinfo, Top 10. Eigener schlanker Client (`scripts/online_scores.gd`), der die Anfrage wie das offizielle Plugin aufbaut (inklusive Prüfsumme).
+- Der Key liegt nur in `game_v-claude/secrets/silentwolf.cfg` (gitignored) und wird per `include_filter` exportiert. Virtuelle Tastatur im Web-Preset eingeschaltet.
+- Nicht live getestet: Die Cloud-Umgebung erreicht `api.silentwolf.com` nicht. Offline-Tests für Anfrage und Antwort: 108 von 108 bestanden.

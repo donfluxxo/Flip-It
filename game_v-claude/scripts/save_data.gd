@@ -51,6 +51,64 @@ func record_win(level: int, difficulty: int, throw_aura: int, flips: int, mega: 
 	return broken
 
 
+# --- Fortschritt: Aura-Konto, freigekaufte Level, Quote ------------------------
+
+## Aura-Konto über alle Sitzungen. Fails ziehen ab, aber nie unter 0.
+func aura() -> int:
+	return int(_cfg.get_value("profile", "aura", 0))
+
+
+func add_aura(delta: int) -> int:
+	var a := maxi(0, aura() + delta)
+	_cfg.set_value("profile", "aura", a)
+	_cfg.save(path)
+	return a
+
+
+func is_unlocked(level: int) -> bool:
+	return level == 0 or level in _unlocked()
+
+
+func _unlocked() -> Array:
+	return _cfg.get_value("profile", "unlocked", [])
+
+
+## Das nächste gesperrte Level (der Reihe nach) oder -1, wenn alles frei ist.
+func next_locked(level_count: int) -> int:
+	for i in level_count:
+		if not is_unlocked(i):
+			return i
+	return -1
+
+
+## Kauft ein Level frei, wenn es das nächste gesperrte ist und das Konto reicht.
+func buy(level: int, cost: int, level_count: int) -> bool:
+	if level != next_locked(level_count) or aura() < cost:
+		return false
+	var u := _unlocked().duplicate()
+	u.append(level)
+	_cfg.set_value("profile", "unlocked", u)
+	_cfg.set_value("profile", "aura", aura() - cost)
+	_cfg.save(path)
+	return true
+
+
+## Quote je Modus: erfolgreiche Würfe (stehend oder Deckel) durch alle Würfe.
+func add_throw(difficulty: int, success: bool) -> void:
+	var key: String = "stats_" + LandingJudge.DIFFICULTY_KEYS[difficulty]
+	_cfg.set_value(key, "throws", int(_cfg.get_value(key, "throws", 0)) + 1)
+	if success:
+		_cfg.set_value(key, "hits", int(_cfg.get_value(key, "hits", 0)) + 1)
+	_cfg.save(path)
+
+
+func quote(difficulty: int) -> Dictionary:
+	var key: String = "stats_" + LandingJudge.DIFFICULTY_KEYS[difficulty]
+	var t := int(_cfg.get_value(key, "throws", 0))
+	var h := int(_cfg.get_value(key, "hits", 0))
+	return {"throws": t, "hits": h, "percent": 100.0 * h / t if t > 0 else 0.0}
+
+
 func get_setting(key: String, default_value: Variant) -> Variant:
 	return _cfg.get_value("settings", key, default_value)
 
@@ -60,6 +118,13 @@ func set_setting(key: String, value: Variant) -> void:
 	_cfg.save(path)
 
 
+## Löscht Rekorde und Fortschritt, behält aber Einstellungen (Modus, Ton, Musik).
 func clear() -> void:
+	var keep := {}
+	if _cfg.has_section("settings"):
+		for k in _cfg.get_section_keys("settings"):
+			keep[k] = _cfg.get_value("settings", k)
 	_cfg.clear()
+	for k in keep:
+		_cfg.set_value("settings", k, keep[k])
 	_cfg.save(path)

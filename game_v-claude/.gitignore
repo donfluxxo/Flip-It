@@ -1,3 +1,7 @@
 .godot/
 /android/
 build/
+
+# Zugangsdaten (SilentWolf), nie committen. Vorlage: secrets/silentwolf.example.cfg
+secrets/*
+!secrets/silentwolf.example.cfg

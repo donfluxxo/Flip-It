@@ -6,17 +6,29 @@ const FLOOR_Y := 880.0
 const START := Vector2(130, FLOOR_Y - 85.0)
 
 
+## "cost": Aura, die man zum Freikaufen braucht (Level 1 ist frei). Annahme fürs erste Balancing:
+## Ein Sieg auf Normal bringt 500, Fails kosten 50–300. Die Kosten steigen, damit man länger spielt.
 static func all() -> Array:
 	return [
-		{"name": "Boden", "goal": "Lande stehend auf dem Boden.", "fill": 0.30, "props": []},
-		{"name": "Tisch", "goal": "Wirf die Flasche auf den Tisch.", "fill": 0.30,
+		{"name": "Boden", "goal": "Lande stehend auf dem Boden.", "fill": 0.30, "cost": 0, "props": []},
+		{"name": "Tisch", "goal": "Wirf die Flasche auf den Tisch.", "fill": 0.30, "cost": 1000,
 			"props": [{"type": "table", "x": 320.0, "width": 190.0, "height": 210.0}]},
-		{"name": "Hocker", "goal": "Treffe den schmalen Hocker.", "fill": 0.30,
+		{"name": "Hocker", "goal": "Treffe den schmalen Hocker.", "fill": 0.30, "cost": 2000,
 			"props": [{"type": "table", "x": 370.0, "width": 84.0, "height": 150.0}]},
-		{"name": "Wippe", "goal": "Bleib auf der Wippe stehen.", "fill": 0.30,
-			"props": [{"type": "seesaw", "x": 390.0, "width": 230.0, "height": 110.0}]},
-		{"name": "Fast leer", "goal": "Tisch mit nur 15 % Wasser.", "fill": 0.15,
+		{"name": "Randvoll", "goal": "Tisch, aber die Flasche ist halb voll.", "fill": 0.55, "cost": 3000,
 			"props": [{"type": "table", "x": 320.0, "width": 190.0, "height": 210.0}]},
+		{"name": "Wippe", "goal": "Bleib auf der Wippe stehen.", "fill": 0.30, "cost": 4500,
+			"props": [{"type": "seesaw", "x": 390.0, "width": 230.0, "height": 110.0}]},
+		{"name": "Bücherstapel", "goal": "Oben auf den Stapel. Er wackelt.", "fill": 0.30, "cost": 6000,
+			"props": [{"type": "books", "x": 360.0, "count": 4}]},
+		{"name": "Fast leer", "goal": "Tisch mit nur 15 % Wasser.", "fill": 0.15, "cost": 8000,
+			"props": [{"type": "table", "x": 320.0, "width": 190.0, "height": 210.0}]},
+		{"name": "Rollwagen", "goal": "Der Wagen fährt hin und her.", "fill": 0.30, "cost": 10000,
+			"props": [{"type": "cart", "x": 380.0, "width": 150.0, "height": 120.0, "range": 70.0, "period": 3.2}]},
+		{"name": "Regal", "goal": "Ganz oben aufs schmale Brett.", "fill": 0.30, "cost": 13000,
+			"props": [{"type": "table", "x": 390.0, "width": 74.0, "height": 330.0}]},
+		{"name": "Endgegner", "goal": "Wippe, fast leer. Viel Glück.", "fill": 0.15, "cost": 16000,
+			"props": [{"type": "seesaw", "x": 390.0, "width": 230.0, "height": 110.0}]},
 	]
 
 
@@ -34,6 +46,10 @@ static func build(def: Dictionary, parent: Node2D) -> void:
 				_build_table(parent, prop, seed_value)
 			"seesaw":
 				_build_seesaw(parent, prop, seed_value)
+			"books":
+				_build_books(parent, prop, seed_value)
+			"cart":
+				_build_cart(parent, prop, seed_value)
 
 
 static func _static_rect(r: Rect2, is_target: bool) -> StaticBody2D:
@@ -129,6 +145,78 @@ static func _build_seesaw(parent: Node2D, p: Dictionary, seed_value: int) -> voi
 	joint.node_a = joint.get_path_to(stand)
 	joint.node_b = joint.get_path_to(board)
 	joint.disable_collision = true
+
+
+## Stapel loser Bücher (RigidBodies). Jedes Buch ist Ziel; wackelt der Stapel, fällt die Flasche mit.
+static func _build_books(parent: Node2D, p: Dictionary, seed_value: int) -> void:
+	var colors := [Color("#c96f53"), Color("#6f9fb0"), Color("#d9b45a"), Color("#8b7aa8"), Color("#7aa86f")]
+	var y := FLOOR_Y
+	for i in int(p.count):
+		var w := 150.0 - 12.0 * i + (6.0 if i % 2 == 1 else 0.0)
+		var h := 26.0 if i % 2 == 0 else 22.0
+		var off := (-6.0 if i % 2 == 0 else 7.0) * (1 if i > 0 else 0)
+		y -= h
+		var book := RigidBody2D.new()
+		book.set_meta("target", true)
+		book.position = Vector2(float(p.x) + off, y + h * 0.5)
+		book.mass = 0.8
+		book.can_sleep = false
+		var mat := PhysicsMaterial.new()
+		mat.friction = 1.0
+		book.physics_material_override = mat
+		var r := Rect2(-w * 0.5, -h * 0.5, w, h)
+		var cs := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = r.size
+		cs.shape = shape
+		book.add_child(cs)
+		book.add_child(PaintShape.new().setup(Paint.rect_points(r), colors[i % colors.size()], seed_value + i))
+		# Seitenlinie wie Buchseiten.
+		book.add_child(PaintShape.new().setup(Paint.rect_points(Rect2(r.position.x + 6, -2, w - 18, 3)), BottleShape.PAPER, seed_value + 10 + i))
+		parent.add_child(book)
+
+
+## Rollwagen: Tischplatte auf Rädern, fährt gleichmäßig hin und her (kinematisch, schiebt die Flasche mit).
+static func _build_cart(parent: Node2D, p: Dictionary, seed_value: int) -> void:
+	var cart := Cart.new()
+	cart.set_meta("target", true)
+	cart.base = Vector2(float(p.x), FLOOR_Y - float(p.height))
+	cart.span = float(p.range)
+	cart.period = float(p.period)
+	cart.position = cart.base
+	var w: float = p.width
+	var top := Rect2(-w * 0.5, 0, w, 16)
+	var cs := CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = top.size
+	cs.shape = shape
+	cs.position = top.get_center()
+	cart.add_child(cs)
+	var mat := PhysicsMaterial.new()
+	mat.friction = 0.9
+	cart.physics_material_override = mat
+	var h: float = p.height
+	cart.add_child(PaintShape.new().setup(Paint.rect_points(Rect2(-w * 0.5 + 14, 16, 10, h - 36)), BottleShape.WOOD.darkened(0.08), seed_value + 1))
+	cart.add_child(PaintShape.new().setup(Paint.rect_points(Rect2(w * 0.5 - 24, 16, 10, h - 36)), BottleShape.WOOD.darkened(0.08), seed_value + 2))
+	cart.add_child(PaintShape.new().setup(Paint.rect_points(Rect2(-w * 0.5 + 10, h - 30, w - 20, 8)), BottleShape.WOOD.darkened(0.15), seed_value + 3))
+	for sx in [-1.0, 1.0]:
+		cart.add_child(PaintShape.new().setup(_circle(Vector2(sx * (w * 0.5 - 22), h - 10), 10.0), BottleShape.OUTLINE, seed_value + 4))
+	cart.add_child(PaintShape.new().setup(Paint.rect_points(top), BottleShape.WOOD, seed_value))
+	parent.add_child(cart)
+
+
+class Cart extends AnimatableBody2D:
+	var base := Vector2.ZERO
+	var span := 70.0
+	var period := 3.0
+	var _t := 0.0
+
+	func _ready() -> void:
+		sync_to_physics = true
+
+	func _physics_process(delta: float) -> void:
+		_t += delta
+		position = base + Vector2(sin(_t * TAU / period) * span, 0.0)
 
 
 static func _circle(c: Vector2, radius: float) -> PackedVector2Array:

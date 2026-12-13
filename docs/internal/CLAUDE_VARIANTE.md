@@ -23,7 +23,9 @@ Codex hat sich an „erst Meilenstein A“ gehalten. Der Auftrag hier war ein Au
 | Menü | Titelbildschirm, Spielen/Weiter, Levelwahl mit Rekorden, Modus Leicht/Normal/Schwer/Rogue, Highscore des Modus, Rekorde löschen, „Ton: an/aus“ oben rechts. Ohne Erklärtexte. „Menü“ im HUD öffnet es |
 | Rekorde | Pro Level und Schwierigkeit: bester Einzelwurf in Aura, meiste Flips, Siege und Deckel. Gespeichert in `user://flip_it_claude.cfg`. „NEUER REKORD!“ mit Fanfare beim Brechen. Highscore je Modus = Summe der besten Würfe aller Level, steht im Menü |
 | Wertung | READY → HELD → FLYING → WIN / MEGA WIN / FAIL. Gewertet wird erst, wenn sich die Lage im ganzen Ruhefenster um weniger als 2° ändert. Ein Fail braucht mindestens 1 s Ruhe, damit eine Flasche auf der Kante nicht zu früh verliert. Gründe („Umgefallen“, „Daneben“, „Zu wenig Drehung“, „Aus dem Bild“, „Zu lange unterwegs“) |
-| Level | 1 Boden · 2 Tisch · 3 Hocker · 4 Wippe · 5 Tisch mit 15 % Wasser |
+| Level | 1 Boden · 2 Tisch · 3 Hocker · 4 Randvoll (Tisch, 55 % Wasser) · 5 Wippe · 6 Bücherstapel (vier lose Bücher, wackelt) · 7 Fast leer (Tisch, 15 %) · 8 Rollwagen (fährt hin und her) · 9 Regal (hoch und schmal) · 10 Endgegner (Wippe, 15 %) |
+| Online | Bestenliste über SilentWolf, ohne Login: Nickname eingeben oder würfeln, „Eintragen“ schickt den Highscore des aktuellen Modus mit Quote und Modus als Zusatzinfo (Annahme: ein gemeinsames Board „main“; die Modus-Faktoren der Aura gewichten schon die Schwierigkeit). Eigener kleiner Client `scripts/online_scores.gd` statt des ganzen Plugins. Key nur in `secrets/silentwolf.cfg` (gitignored, siehe README). Aus der Cloud-Umgebung nicht live testbar, weil `api.silentwolf.com` dort gesperrt ist; Anfrage-Aufbau und Antwort sind offline getestet |
+| Fortschritt | Aura ist ein Konto über alle Sitzungen (nie unter 0). Level 1 ist frei, jedes weitere kauft man der Reihe nach frei: 1000, 2000, 3000, 4500, 6000, 8000, 10000, 13000, 16000 Aura (Annahme fürs Balancing). Quote je Modus = erfolgreiche Würfe durch alle Würfe, steht mit Konto und Highscore im Menü. „Fortschritt löschen“ setzt alles außer den Einstellungen zurück |
 | HUD | Nur Level, Ziel, Aura und Level-Rekord. Ergebnisbanner mit kurzem Pop, vier Knöpfe |
 | Kamera | Folgt der Flasche weich auf der x-Achse, sobald sie fliegt. In einem Band von ±140 px um die Mitte bleibt sie stehen, danach zieht sie exponentiell nach (kein Ruckeln). Beim neuen Versuch gleitet sie zurück. „Aus dem Bild“ gibt es nur noch am Bodenende (über 1300 px weit weg) |
 | Musik | Ruhiger 40-s-Loop (96 BPM, C-Dur, Zupfarpeggio, Bass, Marimba, leise Percussion), synthetisch erzeugt mit `tools/make_music.py`. Eigener Bus und eigener Schalter „Musik: an/aus“ im Menü |
@@ -94,7 +96,7 @@ Im Ordner `game_v-claude` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu G
 & $godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
 ```
 
-Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **76 von 76 bestanden** (Stand mit Landehilfe, Kamera, Musik und strengerer Ruhe-Erkennung), ohne Fehler- oder Warnmeldungen:
+Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **108 von 108 bestanden** (Stand mit zehn Leveln und Fortschritt; jedes Level hat einen gefundenen Sieg), ohne Fehler- oder Warnmeldungen:
 
 - Alle 5 Level: Flasche steht 3 s ruhig am Start (Versatz unter 0,3 px), Wasser liegt unten.
 - Freier Flug: Wasser verschiebt sich relativ zur Flasche um 1 px (keine Extra-Schwerkraft).

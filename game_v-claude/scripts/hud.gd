@@ -121,6 +121,15 @@ static func make_theme() -> Theme:
 		sb.content_margin_left = 12
 		sb.content_margin_right = 12
 		t.set_stylebox(style_name, "Button", sb)
+	var off := StyleBoxFlat.new()
+	off.bg_color = BottleShape.PAPER.darkened(0.04)
+	off.border_color = Color(BottleShape.OUTLINE, 0.3)
+	off.set_border_width_all(3)
+	off.set_corner_radius_all(12)
+	off.content_margin_left = 12
+	off.content_margin_right = 12
+	t.set_stylebox("disabled", "Button", off)
+	t.set_color("font_disabled_color", "Button", Color(BottleShape.OUTLINE, 0.4))
 	return t
 
 

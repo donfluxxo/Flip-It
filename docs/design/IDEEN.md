@@ -4,6 +4,8 @@ Ideen von donfluxxo aus dem Spieltest der [Claude-Variante](../internal/CLAUDE_V
 
 ## Umgesetzt (in `game_v-claude/`)
 
+- **Mehr Level und Fortschritt:** zehn Level (Füllstände, Bücherstapel, Rollwagen, Regal, Endgegner), Aura-Konto, Level der Reihe nach freikaufen, Quote Treffer/Würfe.
+
 - **Highscores:** Rekord pro Level und Schwierigkeit (bester Einzelwurf in Aura, meiste Flips, Anzahl Siege und Deckel). Gespeichert in `user://`.
 - **Titel und Menü:** Titelbildschirm mit fliegender Flasche, Spielen/Weiter, Levelwahl mit Rekorden, Schwierigkeit, Rekorde löschen (zweimal tippen). Der Knopf „Menü“ im HUD öffnet das Menü.
 - **Modi Leicht/Normal/Schwer/Rogue:** ändern Wertung, Griff (Raster oder frei) und eine griffige Sohle beim Aufsetzen. Rogue ist das wilde Original. Details auf der Variantenseite.
@@ -14,8 +16,8 @@ Ideen von donfluxxo aus dem Spieltest der [Claude-Variante](../internal/CLAUDE_V
 
 ## Als Nächstes sinnvoll
 
-1. **Mehr Level über Füllstand:** Viel Wasser (55 %) auf dem Hocker, fast leer auf der Wippe. Kostet fast nichts, weil Level Daten sind. Pro Level nur eine neue Schwierigkeit.
-2. **Objekte, die umfallen können:** zum Beispiel ein Bücherstapel oder ein Glas als Ziel, das selbst kippen kann, oder Hindernisse im Weg. Ein RigidBody pro Objekt, das Ziel-Meta gibt es schon.
+1. **Online-Highscores:** donfluxxo schaut sich Dienste an (Stand 2026-12-13), danach entscheiden wir. Gebaut wird erst nach Absprache.
+2. **Weitere Level:** Glas als Ziel, Hindernisse im Flug, Level mit Wind. Level sind Daten in `levels.gd`, neue Bauteile sind je eine kleine Funktion.
 
 ## Später / eigener Modus
 

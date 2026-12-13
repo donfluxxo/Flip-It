@@ -50,6 +50,7 @@ var menu: Menu
 var save_path := ""
 var show_menu_on_start := true
 var sfx: Sfx
+var online: OnlineScores
 ## Zeit seit dem Ergebnis; erst danach zählt ein Tippen als "nochmal", damit das Loslassen nicht sofort neu startet.
 const RESULT_TAP_DELAY := 0.35
 var _result_time := 0.0
@@ -68,15 +69,18 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.reset_pressed.connect(new_attempt)
-	hud.prev_pressed.connect(func(): load_level(posmod(level_index - 1, levels.size())))
-	hud.next_pressed.connect(func(): load_level(posmod(level_index + 1, levels.size())))
+	hud.prev_pressed.connect(func(): load_level(_step_unlocked(-1)))
+	hud.next_pressed.connect(func(): load_level(_step_unlocked(1)))
 	hud.debug_toggled.connect(func(on): _debug = on; bottle.debug_draw = on)
 	hud.coupling_toggled.connect(func(on): bottle.set_coupled(on))
 	hud.menu_pressed.connect(open_menu)
 	save = SaveData.new(save_path)
 	judge.set_difficulty(save.get_setting("difficulty", LandingJudge.Difficulty.NORMAL))
 	bottle.apply_mode(LandingJudge.DIFFICULTY_SETTINGS[judge.difficulty])
+	online = OnlineScores.new()
+	add_child(online)
 	menu = Menu.new(levels, save)
+	menu.online = online
 	menu.difficulty = judge.difficulty
 	menu.muted = bool(save.get_setting("muted", false))
 	Sfx.set_muted(menu.muted)
@@ -87,8 +91,11 @@ func _ready() -> void:
 	menu.difficulty_changed.connect(_on_difficulty)
 	menu.mute_changed.connect(func(on): Sfx.set_muted(on); save.set_setting("muted", on))
 	menu.music_changed.connect(func(on): Sfx.set_music_muted(on); save.set_setting("music_muted", on))
-	menu.reset_records_requested.connect(func(): save.clear(); save.set_setting("difficulty", judge.difficulty); _update_record())
-	load_level(int(save.get_setting("last_level", 0)) % levels.size())
+	menu.reset_records_requested.connect(func(): save.clear(); aura = 0; load_level(0))
+	menu.buy_requested.connect(_buy_level)
+	aura = save.aura()
+	var last := int(save.get_setting("last_level", 0)) % levels.size()
+	load_level(last if save.is_unlocked(last) else 0)
 	if show_menu_on_start:
 		menu.open(level_index)
 	else:
@@ -106,6 +113,24 @@ func _start_from_menu(level: int) -> void:
 		load_level(level)
 	else:
 		new_attempt()
+
+
+## Nächstes freigekauftes Level in Richtung dir (gesperrte werden übersprungen).
+func _step_unlocked(dir: int) -> int:
+	var i := level_index
+	for k in levels.size():
+		i = posmod(i + dir, levels.size())
+		if save.is_unlocked(i):
+			return i
+	return level_index
+
+
+func _buy_level(index: int) -> void:
+	if save.buy(index, int(levels[index].cost), levels.size()):
+		aura = save.aura()
+		Sfx.play("record")
+		menu.refresh()
+		hud.set_stats(attempts, wins, megas, aura)
 
 
 func _on_difficulty(d: int) -> void:
@@ -346,6 +371,8 @@ func _raw_contact_info() -> Array:
 			info.support_rotation = collider.global_rotation
 			info.support_velocity = c.collider_velocity
 			info.support_angular = collider.angular_velocity
+		elif collider is AnimatableBody2D:
+			info.support_velocity = c.collider_velocity
 		out.append(info)
 	return out
 
@@ -390,7 +417,11 @@ func _on_result() -> void:
 		_:
 			fx.kick(3.0 + 1.0 * flips)
 			Sfx.play("mega", -2.0)
-	aura += last_flavor.aura
+	aura = save.add_aura(last_flavor.aura)
+	save.add_throw(judge.difficulty, judge.state != LandingJudge.State.FAIL)
+	var nxt := save.next_locked(levels.size())
+	if nxt != -1 and aura >= int(levels[nxt].cost) and aura - last_flavor.aura < int(levels[nxt].cost):
+		last_flavor.line += "\nLevel %d kann freigekauft werden!" % (nxt + 1)
 	var hint := "Tippen: nochmal" if judge.state != LandingJudge.State.FAIL else judge.reason
 	hud.show_result(last_flavor.title, last_flavor.line + "\n" + hint, judge.state)
 	hud.set_stats(attempts, wins, megas, aura)
