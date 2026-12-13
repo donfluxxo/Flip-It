@@ -138,3 +138,9 @@
 - Nickname: Jede Eingabe wird sofort gespeichert, auch ohne „Eintragen“. Ein Zufallsname kommt nur beim allerersten Öffnen der Bestenliste und bleibt danach ebenfalls stehen.
 - Kamera: Die Grundstellung zentriert horizontal auf die Design-Breite (540 px) statt auf die Fenstermitte. Am PC im Querformat startet die Flasche dadurch mittig, links und rechts ist einfach mehr Boden zu sehen; vorher zog die Kamera beim ersten Wurf nach. Im Hochformat ändert sich nichts.
 - Tests: 110 von 110 bestanden (neu: zwei Nickname-Tests). Querformat 1600 × 900 per Screenshot geprüft. Web-Zip neu gebaut.
+
+## 2026-12-13 · Claude Code · Bestenliste lädt Namen und Scores
+
+- Fehler aus dem ersten Live-Test auf itch.io: Die Liste zeigte „? 0“. Senden klappte (im SilentWolf-Dashboard sichtbar), aber `get_scores` liefert Kurzschlüssel (`pn` Name, `s` Score, `md` Metadaten, `sid`), die das offizielle Plugin in `translate_score_fields` übersetzt. `parse_scores` liest jetzt beide Formen; Metadaten als JSON-Text werden ebenfalls verstanden.
+- Menü ist jetzt deckend statt halbtransparent (Wunsch von donfluxxo), damit das Ergebnisbanner nicht durchscheint.
+- Tests: 112 von 112 bestanden (neu: echte Antwort mit Kurzschlüsseln, Menü deckend). Web-Zip neu gebaut.

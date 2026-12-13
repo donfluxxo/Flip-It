@@ -89,8 +89,17 @@ static func parse_scores(body: String) -> Array:
 		return []
 	var out := []
 	for s in data.get("top_scores", []):
-		var meta: Dictionary = s.get("metadata", {}) if typeof(s.get("metadata", {})) == TYPE_DICTIONARY else {}
-		out.append({"name": str(s.get("player_name", "?")), "score": int(s.get("score", 0)), "meta": meta})
+		if typeof(s) != TYPE_DICTIONARY:
+			continue
+		# Die API liefert Kurzschlüssel (pn = Name, s = Score, md = Metadaten), wie das
+		# offizielle Plugin in translate_score_fields. Die Langform wird zusätzlich akzeptiert.
+		var raw_meta: Variant = s.get("md", s.get("metadata", {}))
+		if typeof(raw_meta) == TYPE_STRING:
+			raw_meta = JSON.parse_string(raw_meta)
+		var meta: Dictionary = raw_meta if typeof(raw_meta) == TYPE_DICTIONARY else {}
+		var name := str(s.get("pn", s.get("player_name", "?")))
+		var score := int(float(str(s.get("s", s.get("score", 0)))))
+		out.append({"name": name, "score": score, "meta": meta})
 	return out
 
 

@@ -34,6 +34,7 @@ var _board_page: VBoxContainer
 var _board_list: VBoxContainer
 var _board_status: Label
 var _name_edit: LineEdit
+var _veil: ColorRect  # deckend, damit nichts vom Spiel durchscheint
 var _submit_button: Button
 
 
@@ -50,7 +51,8 @@ func _ready() -> void:
 	_root.theme = Hud.make_theme()
 	add_child(_root)
 	var veil := ColorRect.new()
-	veil.color = Color(BottleShape.PAPER, 0.93)
+	_veil = veil
+	veil.color = Color(BottleShape.PAPER, 1.0)
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(veil)
