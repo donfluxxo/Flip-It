@@ -110,3 +110,9 @@
 
 - Auf donfluxxos Wunsch Historie bereinigt (`git filter-repo`): `Vorbereitung-chatgpt/` (Konzeptchat, fremdes Paper-PDF, Skizzen) aus allen Commits entfernt, Autor-Mail auf GitHub-noreply umgestellt. Alle drei Branches per Force-Push ersetzt. Vorher: keine Keys oder Passwörter in der Historie gefunden.
 - Toter Link im README entfernt. `main` hat denselben Link noch, bis dieser Branch gemergt ist.
+
+## 2026-12-13 · Claude Code · Alles auf main zusammengeführt
+
+- Der Stand der Claude-Variante ist in `main` gemergt. `game_v-claude/` ist die einzige veröffentlichte Version. Codex' Sandbox `game/` und ein lokaler Ordner `public/` sind per `.gitignore` ausgeschlossen und bleiben nur lokal. Der Code von `game/` steckt weiter in der Historie.
+- README für die Öffentlichkeit neu geschrieben, Wiki-Startseite angepasst.
+- Auf Wunsch von donfluxxo nochmals Historie umgeschrieben: Vorname durch „donfluxxo“ ersetzt, Arbeitstitel „Zuschauer-Modus“ in „Zuschauer-Modus“ umbenannt, Claude-Session-Links aus den Commit-Nachrichten entfernt, letzte private Autor-Mail auf GitHub-noreply umgestellt. Danach bleibt nur `main`; die Branches `codex/wurfkontrolle` und `claude/project-thread-c79isq` sind gemergt und gelöscht.
