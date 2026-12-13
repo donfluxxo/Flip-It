@@ -132,3 +132,9 @@
 
 - Root-README als Portfolio-Seite neu: Pitch, Badges, Screenshots (`docs/media/`, verkleinert auf 405 × 720), Features, Technik-Tabelle, Abschnitt zur KI-gestützten Entwicklung, Bauen/Testen, Lizenz.
 - Offen: itch.io-Link eintragen, sobald die Seite live ist (Platzhalter im README).
+
+## 2026-12-13 · Claude Code · Nickname bleibt, Kamera im Querformat mittig
+
+- Nickname: Jede Eingabe wird sofort gespeichert, auch ohne „Eintragen“. Ein Zufallsname kommt nur beim allerersten Öffnen der Bestenliste und bleibt danach ebenfalls stehen.
+- Kamera: Die Grundstellung zentriert horizontal auf die Design-Breite (540 px) statt auf die Fenstermitte. Am PC im Querformat startet die Flasche dadurch mittig, links und rechts ist einfach mehr Boden zu sehen; vorher zog die Kamera beim ersten Wurf nach. Im Hochformat ändert sich nichts.
+- Tests: 110 von 110 bestanden (neu: zwei Nickname-Tests). Querformat 1600 × 900 per Screenshot geprüft. Web-Zip neu gebaut.

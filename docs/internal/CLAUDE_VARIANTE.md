@@ -96,7 +96,7 @@ Im Ordner `game` (PowerShell wie in [SANDBOX.md](SANDBOX.md), Pfad zu Godot anpa
 & $godot --headless --fixed-fps 120 --path . --script res://tests/run_tests.gd
 ```
 
-Am 2026-12-11 unter Godot 4.8 stable (Linux, headless) **108 von 108 bestanden** (Stand mit zehn Leveln und Fortschritt; jedes Level hat einen gefundenen Sieg), ohne Fehler- oder Warnmeldungen:
+Am 2026-12-13 unter Godot 4.8 stable (Linux, headless) **110 von 110 bestanden** (Stand mit zehn Leveln, Fortschritt und Nickname; jedes Level hat einen gefundenen Sieg), ohne Fehler- oder Warnmeldungen:
 
 - Alle 5 Level: Flasche steht 3 s ruhig am Start (Versatz unter 0,3 px), Wasser liegt unten.
 - Freier Flug: Wasser verschiebt sich relativ zur Flasche um 1 px (keine Extra-Schwerkraft).

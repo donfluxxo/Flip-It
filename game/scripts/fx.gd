@@ -25,7 +25,11 @@ func _ready() -> void:
 
 
 func _recenter() -> void:
-	_home = get_viewport_rect().get_center()
+	# Horizontal immer auf die Mitte der Design-Breite (540 px) zentrieren, nicht auf die
+	# Fenstermitte. Im Querformat (PC) liegt die Szene sonst links, und die Kamera zieht
+	# beim ersten Wurf nach. Mehr Breite zeigt dann einfach links und rechts mehr Boden.
+	var design_w := float(ProjectSettings.get_setting("display/window/size/viewport_width", 540))
+	_home = Vector2(design_w * 0.5, get_viewport_rect().get_center().y)
 	position = _home
 
 

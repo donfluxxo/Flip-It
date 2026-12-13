@@ -49,6 +49,7 @@ func _run() -> void:
 	await test_camera_follow()
 	await test_progress()
 	test_online_scores()
+	await test_nickname_sticks()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
 	# Spiel vor dem Beenden abbauen, damit laufende Klänge sauber gestoppt sind.
 	lab.game.queue_free()
@@ -660,3 +661,22 @@ func test_online_scores() -> void:
 	check("Kaputte Antwort ergibt leere Liste", OnlineScores.parse_scores("kein json").is_empty())
 	check("Zufallsname", OnlineScores.random_name().length() >= 6)
 	o.free()
+
+
+func test_nickname_sticks() -> void:
+	print("Nickname bleibt stehen")
+	var m = lab.game.menu
+	if m.online != null:
+		m.online.api_key = ""  # kein Netz im Test
+	var before := str(m.save.get_setting("nickname", ""))
+	m.save.set_setting("nickname", "")
+	m._show_board()
+	var first: String = m._name_edit.text
+	m._show_board()
+	check("Zufallsname nur beim ersten Mal, danach bleibt er", first != "" and m._name_edit.text == first, "%s / %s" % [first, m._name_edit.text])
+	m._name_edit.text = "Flaschengeist"
+	m._name_edit.text_changed.emit("Flaschengeist")
+	m._show_board()
+	check("Eingetippter Name steht wieder im Feld, auch ohne Eintragen", m._name_edit.text == "Flaschengeist", m._name_edit.text)
+	m.save.set_setting("nickname", before)
+	m._show_main()

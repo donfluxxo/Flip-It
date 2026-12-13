@@ -243,7 +243,10 @@ func _build_board_page() -> void:
 	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_name_edit.add_theme_font_size_override("font_size", 24)
 	row.add_child(_name_edit)
-	var dice := _big_button("Zufall", func(): _name_edit.text = OnlineScores.random_name())
+	_name_edit.text_changed.connect(_remember_name)
+	var dice := _big_button("Zufall", func():
+		_name_edit.text = OnlineScores.random_name()
+		_remember_name(_name_edit.text))
 	dice.custom_minimum_size = Vector2(110, 60)
 	dice.add_theme_font_size_override("font_size", 20)
 	row.add_child(dice)
@@ -262,7 +265,11 @@ func _show_board() -> void:
 	_level_page.visible = false
 	_board_page.visible = true
 	var nick := str(save.get_setting("nickname", ""))
-	_name_edit.text = nick if nick != "" else OnlineScores.random_name()
+	if nick == "":
+		# Zufallsname nur beim allerersten Mal; danach bleibt der Name stehen.
+		nick = OnlineScores.random_name()
+		_remember_name(nick)
+	_name_edit.text = nick
 	var s := online_score()
 	_submit_button.text = "Eintragen: %d (%s)" % [s.score, s.meta.mode]
 	_submit_button.disabled = s.score <= 0
@@ -282,6 +289,13 @@ func _show_entries(entries: Array) -> void:
 			extra = "  ·  %s %%  ·  %s" % [str(meta.quote), str(meta.get("mode", ""))]
 		var l := _label("%d. %s  %d%s" % [i + 1, e.name, e.score, extra], 20)
 		_board_list.add_child(l)
+
+
+## Merkt sich jeden Namen sofort, auch ohne Eintragen. Leere Eingaben werden nicht gespeichert.
+func _remember_name(text: String) -> void:
+	var nick := text.strip_edges()
+	if nick != "":
+		save.set_setting("nickname", nick)
 
 
 func _submit_score() -> void:

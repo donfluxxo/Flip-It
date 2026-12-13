@@ -6,7 +6,7 @@
 
 [![Godot 4.8](https://img.shields.io/badge/Godot-4.8-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
 [![GDScript](https://img.shields.io/badge/GDScript-100%25-355570)](game/scripts)
-[![Tests](https://img.shields.io/badge/Tests-108%20bestanden-3c9a5f)](game/tests/run_tests.gd)
+[![Tests](https://img.shields.io/badge/Tests-110%20bestanden-3c9a5f)](game/tests/run_tests.gd)
 [![Lizenz: GPL-3.0](https://img.shields.io/badge/Lizenz-GPL--3.0-c0392b)](LICENSE)
 
 <!-- itch.io-Link hier eintragen, sobald die Seite live ist -->
@@ -44,7 +44,7 @@ Greif die Flasche irgendwo, hol Schwung und lass los. Im Inneren schwappt simuli
 | Wertung | Zustandsautomat von Halten über Flug bis Ergebnis. Gewertet wird erst, wenn die Flasche wirklich ruht, damit Kantenfälle stimmen |
 | Kamera | Folgt der Flasche weich auf der x-Achse, Wackeln und Zoom bei Flips |
 | Audio | `tools/make_sfx.py` und `tools/make_music.py` erzeugen alle Klänge als WAV |
-| Tests | 108 Headless-Tests für Physik, Wertung, Fortschritt und Online-Anfragen, darunter ein gefundener Sieg für jedes Level |
+| Tests | 110 Headless-Tests für Physik, Wertung, Fortschritt und Online-Anfragen, darunter ein gefundener Sieg für jedes Level |
 
 Mehr zu Ansatz, Messwerten und Abstimmung steht in der [Projektdoku](docs/internal/CLAUDE_VARIANTE.md).
 
