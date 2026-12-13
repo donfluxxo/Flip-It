@@ -127,3 +127,8 @@
 - GPL-3.0 als `LICENSE` ergänzt, Hinweis im README. Drittkomponenten passen dazu: Godot (MIT), eingebaute Standardschrift von Godot (Open Sans, SIL OFL 1.1, darf mit GPL-Software gebündelt werden), SilentWolf ohne Plugin über einen eigenen Client, Sounds und Musik selbst synthetisiert.
 - Ein versehentlich committetes Web-Zip (enthielt den SilentWolf-Key) und die private Autor-Mail an zwei Commits per `git filter-repo` entfernt, solange das Repo noch privat war. `*.zip` ist jetzt ignoriert; Builds gehören in GitHub-Releases.
 - Erster Release `v1.0.0` mit dem Web-Build als Asset.
+
+## 2026-12-13 · Claude Code · README für GitHub aufgehübscht
+
+- Root-README als Portfolio-Seite neu: Pitch, Badges, Screenshots (`docs/media/`, verkleinert auf 405 × 720), Features, Technik-Tabelle, Abschnitt zur KI-gestützten Entwicklung, Bauen/Testen, Lizenz.
+- Offen: itch.io-Link eintragen, sobald die Seite live ist (Platzhalter im README).
