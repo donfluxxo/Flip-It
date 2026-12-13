@@ -82,3 +82,8 @@
 - donfluxxo hat sich für SilentWolf entschieden. Eingebaut: Bestenliste im Menü mit Nickname (Zufallsname möglich), Eintragen des Modus-Highscores mit Quote als Zusatzinfo, Top 10. Eigener schlanker Client (`scripts/online_scores.gd`), der die Anfrage wie das offizielle Plugin aufbaut (inklusive Prüfsumme).
 - Der Key liegt nur in `game_v-claude/secrets/silentwolf.cfg` (gitignored) und wird per `include_filter` exportiert. Virtuelle Tastatur im Web-Preset eingeschaltet.
 - Nicht live getestet: Die Cloud-Umgebung erreicht `api.silentwolf.com` nicht. Offline-Tests für Anfrage und Antwort: 108 von 108 bestanden.
+
+## 2026-12-13 · Claude Code · Repo für Public vorbereitet
+
+- Auf donfluxxos Wunsch Historie bereinigt (`git filter-repo`): `Vorbereitung-chatgpt/` (Konzeptchat, fremdes Paper-PDF, Skizzen) aus allen Commits entfernt, Autor-Mail auf GitHub-noreply umgestellt. Alle drei Branches per Force-Push ersetzt. Vorher: keine Keys oder Passwörter in der Historie gefunden.
+- Toter Link im README entfernt. `main` hat denselben Link noch, bis dieser Branch gemergt ist.
