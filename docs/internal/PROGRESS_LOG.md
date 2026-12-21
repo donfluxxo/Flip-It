@@ -178,3 +178,10 @@
 - Feedback von donfluxxo: Die erste Hand sah seltsam aus. Vorlage waren Touch-Gesten-Icons (Zeigefinger, Hautfarbe, dicke Kontur, ohne Effekte drumherum) und eine Bildschirmaufnahme eines echten Wurfs (am Deckel greifen, ruhig hoch, schnippen, Flip im Uhrzeigersinn, kurze Landung rechts).
 - Neu: Hand aus Kreisen/Kapseln, die erst vergrößert in Konturfarbe und dann in Hautfarbe gezeichnet werden (gemeinsame Außenkontur ohne Polygon-Union). Bahn aus zwei quadratischen Bézierkurven: Ziehen mit beschleunigtem Parameter, Flug mit linearem Parameter (= Wurfparabel).
 - Tests: 139 von 139 bestanden. Ablauf als GIF in den Projektdateien geprüft.
+
+## 2026-12-21 · Claude Code · Erklär-Hand: Wurfbewegung nach Beschreibung
+
+- donfluxxo beschrieb den Wurf: am Deckel nehmen, kurz gerade hoch, nach rechts bis zur Bildmitte und leicht aufwärts, Ruck nach links unten und loslassen; die Bahn hat eine Schleife („Paper zum perfekten Bottle Flip“).
+- Umgesetzt als Griffbahn in drei Phasen mit hängender Flasche (Neigung folgt der Bewegung), danach Wurfparabel mit Rückwärts-Flip. Gestrichelt wird der Weg des Deckels, der durch die Drehung eine Schleife zieht.
+- Das Paper liegt nicht mehr im Repo (am 13.12. mit `Vorbereitung-chatgpt/` aus der Historie entfernt) und war auch nicht in den Projektdateien; die Schleife ist nach Beschreibung gebaut, nicht nach einer Abbildung.
+- Tests: 139 von 139 bestanden.

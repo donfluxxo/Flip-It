@@ -1,33 +1,37 @@
 class_name ThrowHint
 extends Node2D
-## Erklär-Animation für neue Spieler: Ein halbtransparenter Zeigefinger tippt auf den Deckel einer
-## Geisterflasche, zieht sie langsam hoch, schnippt sie nach oben rechts, die Flasche macht einen
-## Flip und landet ein Stück weiter. Die Bahn erscheint gestrichelt, danach blendet alles aus.
-## Reine Zeichnung, keine Physik. Vorlage: Bildschirmaufnahme eines echten Wurfs von donfluxxo.
+## Erklär-Animation für neue Spieler, nach der Beschreibung von donfluxxo: Ein halbtransparenter
+## Zeigefinger nimmt eine Geisterflasche am Deckel, zieht sie ein Stück gerade hoch, dann nach rechts
+## bis etwa zur Bildmitte und leicht aufwärts (Schwung holen), dann ein Ruck nach links unten und
+## sofort loslassen. Die Flasche fliegt mit Rückwärts-Flip weiter und landet aufrecht.
+## Zugbahn und Flugbahn erscheinen gestrichelt, danach blendet alles aus. Reine Zeichnung, keine Physik.
 ## Die Geisterflasche liegt hinter der echten (z_index), die Hand davor (eigene CanvasGroup).
 ## Wann sie läuft, entscheidet game.gd (nur ohne Scores, nach Nichtstun, nicht beim Greifen).
 
-## Ablauf in Sekunden.
+## Ablauf in Sekunden: einblenden und zum Deckel, hoch, nach rechts, Ruck, Flug, stehen, ausblenden.
 const T_FADE_IN := 0.4
 const T_TOUCH := 0.9
-const T_RELEASE := 2.2
-const T_LAND := 3.2
-const T_HOLD := 3.8
-const T_END := 4.4
+const T_UP := 1.4
+const T_RIGHT := 2.3
+const T_RELEASE := 2.45
+const T_LAND := 3.45
+const T_HOLD := 4.0
+const T_END := 4.6
 ## Schnelles Ausblenden, wenn der Spieler mittendrin selbst greift.
 const CANCEL_FADE := 0.2
 const ALPHA := 0.55
 
-## Bahn der Flaschenmitte relativ zum Start (y nach unten). Ziehen: erst gerade hoch, dann
-## schneller nach oben rechts (quadratische Bézierkurve mit beschleunigtem Parameter).
-## Flug: Bézier mit linearem Parameter = echte Wurfparabel.
-const PULL_CTRL := Vector2(0, -110)
-const RELEASE := Vector2(40, -150)
-const FLY_CTRL := Vector2(150, -330)
-const LAND := Vector2(210, 0)
-## Drehung beim Loslassen (leicht nach rechts gekippt), danach ein voller Flip im Uhrzeigersinn.
-const RELEASE_ANGLE := 0.45
-## Fingerspitze sitzt auf dem Deckel.
+## Griffpunkt (Deckel) relativ zu seiner Ruhelage: hoch, rechts zur Mitte und leicht aufwärts, Ruck zurück.
+const GRIP_UP := Vector2(0, -60)
+const GRIP_RIGHT := Vector2(140, -90)
+const GRIP_JERK := Vector2(105, -55)
+## Neigung der hängenden Flasche: beim Zug nach rechts kippt sie nach rechts, der Ruck dreht sie zurück.
+const TILT_RIGHT := 0.35
+const TILT_RELEASE := -0.4
+## Flug der Flaschenmitte: Bézier mit linearem Parameter = echte Wurfparabel.
+const FLY_LIFT := Vector2(20, -340)
+const LAND := Vector2(230, 0)
+## Deckel relativ zur Flaschenmitte; dort sitzt die Fingerspitze.
 const TIP := Vector2(0, -80)
 const SKIN := Color("#F6C9A3")
 
@@ -108,49 +112,57 @@ static func _bezier(a: Vector2, c: Vector2, b: Vector2, u: float) -> Vector2:
 	return a.lerp(c, u).lerp(c.lerp(b, u), u)
 
 
-## Ziehen: erst ein Stück ruhig hoch, dann zum Schluss schnell (wie ein Schnipsen).
-func _pull_u() -> float:
-	var x := clampf((t - T_TOUCH) / (T_RELEASE - T_TOUCH), 0.0, 1.0)
-	if x < 0.7:
-		return 0.3 * _smooth(x / 0.7)
-	var y := (x - 0.7) / 0.3
-	return 0.3 + 0.7 * y * y
+func _phase(t0: float, t1: float) -> float:
+	return clampf((t - t0) / (t1 - t0), 0.0, 1.0)
 
 
-func _fly_u() -> float:
-	return clampf((t - T_RELEASE) / (T_LAND - T_RELEASE), 0.0, 1.0)
+## Wo der Deckel (Griff) gerade ist und wie die Flasche hängt, solange der Finger sie hält.
+func grip_pose() -> Array:
+	var rest := start + TIP
+	if t < T_UP:
+		return [rest + GRIP_UP * _smooth(_phase(T_TOUCH, T_UP)), 0.0]
+	if t < T_RIGHT:
+		var u := _smooth(_phase(T_UP, T_RIGHT))
+		return [rest + GRIP_UP.lerp(GRIP_RIGHT, u) + Vector2(0, -sin(u * PI) * 12.0), TILT_RIGHT * u]
+	var j := _phase(T_RIGHT, T_RELEASE)
+	j *= j
+	return [rest + GRIP_RIGHT.lerp(GRIP_JERK, j), lerpf(TILT_RIGHT, TILT_RELEASE, j)]
 
 
-func pull_point(u: float) -> Vector2:
-	return start + _bezier(Vector2.ZERO, PULL_CTRL, RELEASE, u)
+func _held_center(grip: Vector2, angle: float) -> Vector2:
+	return grip - TIP.rotated(angle)
+
+
+func release_center() -> Vector2:
+	return _held_center(start + TIP + GRIP_JERK, TILT_RELEASE)
 
 
 func fly_point(u: float) -> Vector2:
-	return start + _bezier(RELEASE, FLY_CTRL, LAND, u)
+	var r := release_center()
+	return _bezier(r, r + FLY_LIFT, start + LAND, u)
 
 
 ## Lage der Geisterflasche zur Zeit t: Mitte und Drehung.
 func bottle_pose() -> Array:
 	if t < T_RELEASE:
-		var u := _pull_u()
-		return [pull_point(u), RELEASE_ANGLE * u]
-	var f := _fly_u()
-	# Drehung läuft gleichmäßig weiter und kommt zur Landung sanft aufrecht an.
-	var spin := lerpf(f, _smooth(f), f)
-	return [fly_point(f), lerpf(RELEASE_ANGLE, TAU, spin)]
+		var g := grip_pose()
+		return [_held_center(g[0], g[1]), g[1]]
+	var f := _phase(T_RELEASE, T_LAND)
+	# Rückwärts-Flip: schnell nach dem Ruck, zur Landung langsamer (das Wasser bremst) und genau
+	# aufrecht. Der Deckel zieht dabei eine Schleife.
+	var spin := 1.0 - (1.0 - f) * (1.0 - f)
+	return [fly_point(f), lerpf(TILT_RELEASE, -TAU, spin)]
 
 
-## Fingerspitze: kommt von unten rechts, sitzt auf dem Deckel, schwingt nach dem Loslassen kurz nach.
+## Fingerspitze: kommt von unten rechts zum Deckel, hält ihn, schwingt nach dem Ruck kurz nach.
 func hand_tip() -> Vector2:
 	if t < T_TOUCH:
 		var k := _smooth(t / T_TOUCH)
 		return start + TIP + Vector2(90, 120) * (1.0 - k)
 	if t < T_RELEASE:
-		var pose := bottle_pose()
-		return pose[0] + TIP.rotated(pose[1])
-	var rel := start + RELEASE + TIP.rotated(RELEASE_ANGLE)
-	var k := _smooth((t - T_RELEASE) / 0.6)
-	return rel + Vector2(10, -25) * k + Vector2(60, 90) * k * k
+		return grip_pose()[0]
+	var k := _smooth(_phase(T_RELEASE, T_RELEASE + 0.5))
+	return start + TIP + GRIP_JERK + Vector2(-25, 20) * k + Vector2(40, 80) * k * k
 
 
 ## Die Hand zieht sich nach dem Loslassen zurück und blendet schneller aus als die Flasche.
@@ -163,16 +175,18 @@ func _draw() -> void:
 	if a <= 0.0:
 		return
 	var line := Color(BottleShape.OUTLINE, a)
-	# Gestrichelte Bahn der Flaschenmitte, wächst mit.
+	# Gestrichelt: der Weg des Deckels. Erst mit dem Finger (hoch, rechts, Ruck zurück), dann im
+	# Flug. Weil sich die Flasche schnell dreht, während sie weiterfliegt, zieht der Deckel dabei
+	# eine Schleife um die Wurfparabel der Mitte (wie in Dekker et al., „Water Bottle Flipping Physics“).
 	if t > T_TOUCH:
+		var keep := t
 		var pts := PackedVector2Array()
-		var pu := _pull_u()
-		for i in 25:
-			pts.append(pull_point(pu * i / 24.0))
-		var fu := _fly_u()
-		if fu > 0.0:
-			for i in range(1, 31):
-				pts.append(fly_point(fu * i / 30.0))
+		var n := 70
+		for i in n + 1:
+			t = lerpf(T_TOUCH, minf(keep, T_LAND), float(i) / n)
+			var pose := bottle_pose()
+			pts.append(pose[0] + TIP.rotated(pose[1]))
+		t = keep
 		_dashed(pts, line)
 	var pose := bottle_pose()
 	draw_set_transform(pose[0], pose[1])
