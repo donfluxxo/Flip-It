@@ -144,3 +144,31 @@
 - Fehler aus dem ersten Live-Test auf itch.io: Die Liste zeigte „? 0“. Senden klappte (im SilentWolf-Dashboard sichtbar), aber `get_scores` liefert Kurzschlüssel (`pn` Name, `s` Score, `md` Metadaten, `sid`), die das offizielle Plugin in `translate_score_fields` übersetzt. `parse_scores` liest jetzt beide Formen; Metadaten als JSON-Text werden ebenfalls verstanden.
 - Menü ist jetzt deckend statt halbtransparent (Wunsch von donfluxxo), damit das Ergebnisbanner nicht durchscheint.
 - Tests: 112 von 112 bestanden (neu: echte Antwort mit Kurzschlüsseln, Menü deckend). Web-Zip neu gebaut.
+
+## 2026-12-21 · Claude Code · Freischalten, Konten, Bestenliste mit Konto
+
+- **Freischalten:** `SaveData.unlock` statt `buy`. Bedingungen: nächstes gesperrtes Level, Level davor in irgendeinem Modus geschafft (`has_won`), Aura ≥ Schwelle. Es wird nichts abgezogen. `unlock_block` liefert den Grund fürs Menü („Erst Level N schaffen“, „Ab X Aura“). Spielstand-Version 2: alte Stände mit gekauften Leveln bekommen die Preise einmal zurück.
+- **Konto** (`scripts/account.gd`): SilentWolf Player Auth ohne Plugin, Name + Passwort ohne E-Mail, „Angemeldet bleiben“ über `validate_remember_me`. Spielstand über `push_player_data`/`get_player_data`, Prüfsumme wie im Plugin. Beim Anmelden `SaveData.merge` (nichts geht verloren), danach Upload 3 s nach jeder Änderung (`SaveData.changed`). Sitzung in Sektion `account`, Einstellungen bleiben lokal.
+- **Bestenliste:** nur mit Konto, automatisch mit dem besten Highscore über alle Modi, nur wenn er den zuletzt eingetragenen schlägt. Anzeige dedupliziert pro Name (`OnlineScores.best_per_player`). Nickname-Feld, Zufallsnamen und „Eintragen“ entfernt.
+- **Bekannte Grenze:** Aura nimmt beim Zusammenführen das Maximum. Wer auf zwei Geräten spielt, kann dadurch Fail-Abzüge eines Geräts „verlieren“. Für ein Hobby-Spiel in Kauf genommen.
+- **Nicht live getestet:** `api.silentwolf.com` ist aus der Cloud-Umgebung gesperrt. Anfrage-Aufbau, Zusammenführen und Fehlertexte sind offline getestet; Feldnamen folgen dem offiziellen Plugin 0.9.7. Im Dashboard muss Player Auth ohne E-Mail-Bestätigung aktiv sein.
+- Tests: 129 von 129 bestanden (neu u. a. Freischalt-Regeln, Rückerstattung, Konto-Anfragen, Zusammenführen, Dedupe). Menüseiten per Screenshot geprüft.
+
+## 2026-12-21 · Claude Code · Automatisch freischalten
+
+- `SaveData.auto_unlock` schaltet der Reihe nach alles frei, wofür die Bedingungen erfüllt sind. Aufrufe: nach jedem Wurf (Banner „Level N freigeschaltet: Name!“ mit Fanfare) und in `Menu.refresh` (deckt Spielstart, alte Stände und das Zusammenführen mit dem Online-Stand ab). Der Freischalt-Knopf im Menü ist weg; gesperrte Level zeigen weiter den Grund.
+- Tests: 132 von 132 bestanden.
+
+## 2026-12-21 · Claude Code · Konto-Fehler aus dem ersten iPhone-Test
+
+- Befund (itch.io, iPhone Safari): „Neues Konto anlegen“ mit `xXdrachntötaxX` meldete „Name oder Passwort falsch“, und beim Tippen war das Bild nach rechts abgeschnitten.
+- Ursache 1: `check_input` erlaubte Passwörter ab 6 Zeichen; SilentWolf verlangt laut Doku mindestens 8 mit Groß-, Kleinbuchstaben und Ziffer. Die Serverfehler wurden zudem pauschal übersetzt; „User does not exist“ wäre sogar als „Den Namen gibt es schon“ erschienen. Jetzt: Passwortregel vorab geprüft, Namen nur `A–Z a–z 0–9 _ -` (Umlaute vorsichtshalber raus), unbekannte Serverfehler kommen mit Originaltext, Fehler beim Anlegen und beim Anmelden direkt danach sind getrennt benannt.
+- Ursache 2: iOS zoomt beim Fokus auf ein Eingabefeld unter 16 px Schrift. Godots verstecktes Eingabefeld hat keine Schriftgröße. `head_include` setzt jetzt `font-size: 16px` für `input`/`textarea` und `maximum-scale=1`.
+- Noch nicht live bestätigt: Die echte Fehlermeldung des Servers kennen wir nicht, weil die API aus der Cloud gesperrt ist. Der nächste Test zeigt sie, falls es weiter hakt.
+- Tests: 135 von 135 bestanden.
+
+## 2026-12-21 · Claude Code · Erklär-Hand
+
+- Neu: `ThrowHint` (reine Zeichnung, keine Physik), gesteuert in `game.gd` (`hint_allowed`, `_update_hint`). Bedingung „noch keine Scores“ = kein Sieg in irgendeinem Level/Modus (`SaveData.has_won`).
+- Erkenntnis: Ein `draw`-Signal eines anderen Knotens kann nicht in dessen Canvas zeichnen; die Hand ist deshalb eine innere Klasse. Halbtransparenz per CanvasGroup statt Farb-Alpha, sonst werden überlappende Finger dunkel.
+- Tests: 139 von 139 bestanden (neu: startet ohne Siege, Greifen blendet aus, nach dem ersten Sieg nicht mehr). Einzelbilder per xvfb geprüft.
