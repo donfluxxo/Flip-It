@@ -153,3 +153,8 @@
 - **Bekannte Grenze:** Aura nimmt beim Zusammenführen das Maximum. Wer auf zwei Geräten spielt, kann dadurch Fail-Abzüge eines Geräts „verlieren“. Für ein Hobby-Spiel in Kauf genommen.
 - **Nicht live getestet:** `api.silentwolf.com` ist aus der Cloud-Umgebung gesperrt. Anfrage-Aufbau, Zusammenführen und Fehlertexte sind offline getestet; Feldnamen folgen dem offiziellen Plugin 0.9.7. Im Dashboard muss Player Auth ohne E-Mail-Bestätigung aktiv sein.
 - Tests: 129 von 129 bestanden (neu u. a. Freischalt-Regeln, Rückerstattung, Konto-Anfragen, Zusammenführen, Dedupe). Menüseiten per Screenshot geprüft.
+
+## 2026-12-21 · Claude Code · Automatisch freischalten
+
+- `SaveData.auto_unlock` schaltet der Reihe nach alles frei, wofür die Bedingungen erfüllt sind. Aufrufe: nach jedem Wurf (Banner „Level N freigeschaltet: Name!“ mit Fanfare) und in `Menu.refresh` (deckt Spielstart, alte Stände und das Zusammenführen mit dem Online-Stand ab). Der Freischalt-Knopf im Menü ist weg; gesperrte Level zeigen weiter den Grund.
+- Tests: 132 von 132 bestanden.

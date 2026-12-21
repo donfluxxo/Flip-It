@@ -8,7 +8,6 @@ signal difficulty_changed(difficulty: int)
 signal reset_records_requested
 signal mute_changed(muted: bool)
 signal music_changed(muted: bool)
-signal unlock_requested(level: int)
 
 var levels: Array = []
 var save: SaveData
@@ -189,6 +188,7 @@ func refresh() -> void:
 	_music_button.text = "Musik: aus" if music_muted else "Musik: an"
 	for c in _level_list.get_children():
 		c.queue_free()
+	save.auto_unlock(levels)
 	for i in levels.size():
 		var b := save.best(i, difficulty)
 		var info := "noch kein Sieg"
@@ -196,14 +196,9 @@ func refresh() -> void:
 			info = "Rekord +%d" % b.best_throw
 		var action := func(): play_requested.emit(i)
 		var cost := int(levels[i].get("cost", 0))
-		var unlockable := false
 		if not save.is_unlocked(i):
 			action = func(): pass
 			match save.unlock_block(i, cost, levels.size()):
-				"":
-					info = "Freischalten!"
-					action = func(): unlock_requested.emit(i)
-					unlockable = true
 				"previous":
 					info = "Erst Level %d schaffen" % i
 				"aura":
@@ -211,12 +206,10 @@ func refresh() -> void:
 				_:
 					info = "Gesperrt"
 		var button := _big_button("%d · %s\n%s" % [i + 1, levels[i].name, info], action)
-		button.disabled = not save.is_unlocked(i) and not unlockable
+		button.disabled = not save.is_unlocked(i)
 		button.custom_minimum_size = Vector2(0, 76)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 17)
-		if unlockable:
-			button.add_theme_color_override("font_color", Color("#c2703a"))
 		_level_list.add_child(button)
 	_reset_armed = false
 	_reset_button.text = "Fortschritt löschen"

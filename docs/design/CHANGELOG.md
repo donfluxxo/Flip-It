@@ -15,3 +15,7 @@ donfluxxo meldete weiterhin zu weite Würfe. Die Feder begrenzt jetzt auch den V
 ## 2026-12-21 · Freischalten ohne Aura-Abzug, freiwillige Konten, Bestenliste nur mit Konto
 
 Nach Spieltests im Bekanntenkreis (sehr gute Resonanz) wollte donfluxxo drei Änderungen: Level werden nicht mehr freigekauft, sondern freigeschaltet. Die Aura ist nur noch eine Schwelle und bleibt auf dem Konto, außerdem muss das Level davor einmal geschafft sein. Damit man nach ein paar Tagen nicht von vorn anfängt, gibt es ein freiwilliges Konto (Name + Passwort), das den Fortschritt online sichert. In die Bestenliste kommt man nur noch mit Konto, und zwar automatisch mit dem besten Highscore; manuelles Eintragen und Nicknames entfallen. Ansehen kann die Liste jeder. [Details](../internal/CLAUDE_VARIANTE.md) · [Log](../internal/PROGRESS_LOG.md)
+
+## 2026-12-21 · Freischalten passiert automatisch
+
+donfluxxo: Man soll nicht tippen müssen, das Spiel erkennt die Bedingungen selbst. Sobald das Level davor geschafft ist und die Aura-Schwelle erreicht ist, ist das nächste Level frei; das Ergebnisbanner meldet „Level N freigeschaltet“. [Details](../internal/CLAUDE_VARIANTE.md)

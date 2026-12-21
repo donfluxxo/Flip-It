@@ -645,8 +645,18 @@ func test_progress() -> void:
 	check("Weiter-Knopf überspringt gesperrte Level", g._step_unlocked(1) == 0)
 	var before_aura: int = g.save.aura()
 	g.save.record_win(0, g.judge.difficulty, 100, 1, false)
-	g._unlock_level(1)
-	check("Freischalten aus dem Menü lässt die Aura stehen", g.save.is_unlocked(1) and g._step_unlocked(1) == 1 and g.save.aura() == before_aura)
+	g.menu.refresh()
+	check("Menü schaltet automatisch frei, ohne Aura abzuziehen", g.save.is_unlocked(1) and g._step_unlocked(1) == 1 and g.save.aura() == before_aura)
+	var auto_path := "user://test_auto.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(auto_path))
+	var au := SaveData.new(auto_path)
+	var defs := Levels.all()
+	au.add_aura(100000)
+	check("Ohne Siege schaltet nichts frei", au.auto_unlock(defs).is_empty())
+	au.record_win(0, 1, 100, 1, false)
+	au.record_win(1, 0, 100, 1, false)
+	check("Automatisch der Reihe nach, bis ein Sieg fehlt", au.auto_unlock(defs) == [1, 2] and not au.is_unlocked(3), str(au.auto_unlock(defs)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(auto_path))
 	# Alte Spielstände: gekaufte Level bleiben frei, die bezahlte Aura kommt einmal zurück.
 	var old_path := "user://test_migrate.cfg"
 	var old := ConfigFile.new()

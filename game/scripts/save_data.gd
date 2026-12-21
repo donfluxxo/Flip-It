@@ -146,6 +146,18 @@ func unlock(level: int, cost: int, level_count: int) -> bool:
 	return true
 
 
+## Schaltet alles frei, wofür die Bedingungen erfüllt sind, der Reihe nach. Wird nach jedem Wurf,
+## beim Öffnen des Menüs und nach dem Laden eines Online-Stands aufgerufen; niemand muss tippen.
+## Rückgabe: die neu freigeschalteten Level.
+func auto_unlock(level_defs: Array) -> Array:
+	var fresh := []
+	var n := next_locked(level_defs.size())
+	while n != -1 and unlock(n, int(level_defs[n].get("cost", 0)), level_defs.size()):
+		fresh.append(n)
+		n = next_locked(level_defs.size())
+	return fresh
+
+
 ## Quote je Modus: erfolgreiche Würfe (stehend oder Deckel) durch alle Würfe.
 func add_throw(difficulty: int, success: bool) -> void:
 	var key: String = "stats_" + LandingJudge.DIFFICULTY_KEYS[difficulty]
