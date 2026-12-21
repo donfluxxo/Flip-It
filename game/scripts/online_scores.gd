@@ -1,6 +1,7 @@
 class_name OnlineScores
 extends Node
-## Online-Bestenliste über SilentWolf (https://silentwolf.com), ohne Login, nur mit Nickname.
+## Online-Bestenliste über SilentWolf (https://silentwolf.com). Ansehen kann jeder, eintragen nur
+## mit Konto (siehe Account): dann geht der beste Highscore automatisch unter dem Kontonamen rein.
 ## Schlanker eigener Client statt des ganzen Plugins: nur Score eintragen und Top-Liste holen.
 ## Zugangsdaten liegen in res://secrets/silentwolf.cfg (nicht im Git-Repo, siehe README).
 ## Fehlt die Datei, ist die Bestenliste einfach ausgeblendet.
@@ -103,6 +104,21 @@ static func parse_scores(body: String) -> Array:
 	return out
 
 
+## Pro Spieler nur der beste Eintrag. Die Liste kommt absteigend sortiert, also zählt der erste.
+static func best_per_player(entries: Array, limit := 10) -> Array:
+	var seen := {}
+	var out := []
+	for e in entries:
+		var key := str(e.name).to_lower()
+		if seen.has(key):
+			continue
+		seen[key] = true
+		out.append(e)
+		if out.size() >= limit:
+			break
+	return out
+
+
 func fetch(maximum := 10) -> void:
 	if not available():
 		failed.emit("Bestenliste nicht eingerichtet")
@@ -149,11 +165,3 @@ static func _uuid() -> String:
 	var h := b.hex_encode()
 	return "%s-%s-%s-%s-%s" % [h.substr(0, 8), h.substr(8, 4), h.substr(12, 4), h.substr(16, 4), h.substr(20, 12)]
 
-
-## Lustige Zufallsnamen, damit niemand tippen muss.
-const NAME_A := ["Flaschen", "Aura", "Deckel", "Wasser", "Flip", "Sigma", "Plastik", "Wipp"]
-const NAME_B := ["Gott", "Lord", "Bro", "Kaiser", "Gremlin", "Profi", "Legende", "Goblin"]
-
-
-static func random_name() -> String:
-	return "%s%s%d" % [NAME_A.pick_random(), NAME_B.pick_random(), randi_range(1, 99)]

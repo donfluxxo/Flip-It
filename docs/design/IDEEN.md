@@ -4,7 +4,7 @@ Ideen von donfluxxo aus dem Spieltest der [Claude-Variante](../internal/CLAUDE_V
 
 ## Umgesetzt (in `game/`)
 
-- **Mehr Level und Fortschritt:** zehn Level (Füllstände, Bücherstapel, Rollwagen, Regal, Endgegner), Aura-Konto, Level der Reihe nach freikaufen, Quote Treffer/Würfe.
+- **Mehr Level und Fortschritt:** zehn Level (Füllstände, Bücherstapel, Rollwagen, Regal, Endgegner), Aura-Konto, Level der Reihe nach freischalten (Aura als Schwelle, Level davor geschafft), Quote Treffer/Würfe.
 
 - **Highscores:** Rekord pro Level und Schwierigkeit (bester Einzelwurf in Aura, meiste Flips, Anzahl Siege und Deckel). Gespeichert in `user://`.
 - **Titel und Menü:** Titelbildschirm mit fliegender Flasche, Spielen/Weiter, Levelwahl mit Rekorden, Schwierigkeit, Rekorde löschen (zweimal tippen). Der Knopf „Menü“ im HUD öffnet das Menü.

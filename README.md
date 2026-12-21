@@ -26,7 +26,7 @@ Greif die Flasche irgendwo, hol Schwung und lass los. Im Inneren schwappt simuli
 - **Vier Modi:** Leicht und Normal mit sanfter Landehilfe, Schwer ohne Hilfe, Rogue ohne Griffraster, dafür mit doppelter Aura
 - **Aura statt Punkte:** +500 fürs Stehen, +2000 für eine Landung auf dem Deckel, Flip-Boni im Flug („+2 DOPPEL!“) und Sprüche wie „Skill Issue.“ oder „Absolute Cinema.“
 - **Fortschritt:** Gesammelte Aura schaltet die Level der Reihe nach frei
-- **Statistik:** Highscore und Trefferquote je Modus, dazu eine Online-Bestenliste mit Nickname (SilentWolf, ohne Login)
+- **Statistik:** Highscore und Trefferquote je Modus, dazu eine Online-Bestenliste (SilentWolf). Mit freiwilligem Konto wird der Fortschritt online gesichert und der beste Highscore automatisch eingetragen
 - **Sound:** Effekte und Hintergrundmusik, komplett per Skript synthetisiert, ohne fremde Samples
 - **Mobile first:** Hochformat, Touch und Maus, läuft im Handy-Browser
 

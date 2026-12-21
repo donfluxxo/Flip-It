@@ -1,0 +1,273 @@
+class_name Account
+extends Node
+## Freiwilliges Spielerkonto über SilentWolf Player Auth (Name + Passwort, keine E-Mail).
+## Mit Konto wird der Fortschritt online gesichert und der beste Highscore automatisch in die
+## Bestenliste eingetragen. Ohne Konto läuft alles wie vorher nur lokal.
+##
+## Die Sitzung bleibt über "Angemeldet bleiben" (lookup + validator) im Spielstand, damit man nach
+## ein paar Tagen ohne neues Einloggen weiterspielt. Das Passwort wird nie gespeichert.
+
+signal state_changed
+signal message(text: String)
+
+## Wie lange "Angemeldet bleiben" gilt.
+const REMEMBER_DAYS := 90
+## Fortschritt wird gesammelt hochgeladen, nicht nach jedem Wurf.
+const PUSH_DELAY := 3.0
+
+var online: OnlineScores
+var save: SaveData
+var level_count := 0
+var username := ""
+var busy := false
+var _access_token := ""
+var _id_token := ""
+var _push_timer: Timer
+
+
+func _init(online_scores: OnlineScores, save_data: SaveData, levels: int) -> void:
+	online = online_scores
+	save = save_data
+	level_count = levels
+
+
+func _ready() -> void:
+	_push_timer = Timer.new()
+	_push_timer.one_shot = true
+	_push_timer.wait_time = PUSH_DELAY
+	_push_timer.timeout.connect(push)
+	add_child(_push_timer)
+	save.changed.connect(_on_save_changed)
+	auto_login()
+
+
+func available() -> bool:
+	return online != null and online.available()
+
+
+func logged_in() -> bool:
+	return username != ""
+
+
+# --- Anfragen bauen (ohne Netz testbar) ----------------------------------------
+
+func _headers() -> PackedStringArray:
+	var h := online._headers(true)
+	if _id_token != "":
+		h.append("x-sw-id-token: " + _id_token)
+	if _access_token != "":
+		h.append("x-sw-access-token: " + _access_token)
+	return h
+
+
+func build_register(player_name: String, password: String) -> Dictionary:
+	var payload := {"game_id": online.game_id, "player_name": player_name, "password": password, "confirm_password": password}
+	return {"url": OnlineScores.API + "/create_new_player", "headers": _headers(), "body": JSON.stringify(payload)}
+
+
+func build_login(player_name: String, password: String) -> Dictionary:
+	var payload := {"game_id": online.game_id, "username": player_name, "password": password,
+		"remember_me": "true", "remember_me_expires_in": str(REMEMBER_DAYS)}
+	return {"url": OnlineScores.API + "/login_player", "headers": _headers(), "body": JSON.stringify(payload)}
+
+
+func build_validate(lookup: String, validator: String) -> Dictionary:
+	var payload := {"game_id": online.game_id, "lookup": lookup, "validator": validator}
+	return {"url": OnlineScores.API + "/validate_remember_me", "headers": _headers(), "body": JSON.stringify(payload)}
+
+
+func build_pull() -> Dictionary:
+	return {"url": "%s/get_player_data/%s/%s" % [OnlineScores.API, online.game_id, username.uri_encode()], "headers": _headers()}
+
+
+## Wie im Plugin: Prüfsumme über Name, Spielstand als JSON-Text und Zeitstempel.
+func build_push(data: Dictionary, timestamp: int) -> Dictionary:
+	var payload := {"game_id": online.game_id, "player_name": username, "player_data": data, "overwrite": true}
+	var h := _headers()
+	h.append("x-sw-act-tmst: " + str(timestamp))
+	h.append("x-sw-act-dig: " + (username + JSON.stringify(data) + str(timestamp)).md5_text())
+	return {"url": OnlineScores.API + "/push_player_data", "headers": h, "body": JSON.stringify(payload)}
+
+
+## Prüft Name und Passwort vor dem Senden, damit Fehler gleich auf Deutsch kommen.
+static func check_input(player_name: String, password: String) -> String:
+	if player_name.length() < 3:
+		return "Name: mindestens 3 Zeichen"
+	if player_name.length() > 16:
+		return "Name: höchstens 16 Zeichen"
+	if password.length() < 6:
+		return "Passwort: mindestens 6 Zeichen"
+	return ""
+
+
+## Antwort lesen: {ok, data, error}. SilentWolf meldet Fehler mal per Statuscode, mal per success=false.
+static func parse_response(result: int, code: int, body: String) -> Dictionary:
+	if result != HTTPRequest.RESULT_SUCCESS:
+		return {"ok": false, "data": {}, "error": "Keine Verbindung"}
+	var data: Variant = JSON.parse_string(body)
+	if typeof(data) != TYPE_DICTIONARY:
+		return {"ok": false, "data": {}, "error": "Server antwortet komisch (%d)" % code}
+	if code != 200 or not data.get("success", false):
+		return {"ok": false, "data": data, "error": translate_error(str(data.get("error", "Fehler %d" % code)))}
+	return {"ok": true, "data": data, "error": ""}
+
+
+static func translate_error(text: String) -> String:
+	var t := text.to_lower()
+	if "exist" in t or "taken" in t or "already" in t:
+		return "Den Namen gibt es schon"
+	if "password" in t and ("incorrect" in t or "wrong" in t or "invalid" in t):
+		return "Name oder Passwort falsch"
+	if "not found" in t or "no user" in t or "user does not" in t:
+		return "Name oder Passwort falsch"
+	return text
+
+
+# --- Ablauf --------------------------------------------------------------------
+
+func _send(r: Dictionary, callback: Callable, method := HTTPClient.METHOD_POST) -> void:
+	var req := HTTPRequest.new()
+	req.timeout = 12.0
+	add_child(req)
+	req.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray):
+		req.queue_free()
+		callback.call(parse_response(result, code, body.get_string_from_utf8())))
+	var err: int
+	if method == HTTPClient.METHOD_GET:
+		err = req.request(r.url, r.headers)
+	else:
+		err = req.request(r.url, r.headers, method, r.body)
+	if err != OK:
+		req.queue_free()
+		callback.call({"ok": false, "data": {}, "error": "Keine Verbindung"})
+
+
+func _set_busy(on: bool) -> void:
+	busy = on
+	state_changed.emit()
+
+
+func register(player_name: String, password: String) -> void:
+	player_name = player_name.strip_edges()
+	var problem := check_input(player_name, password)
+	if problem != "":
+		message.emit(problem)
+		return
+	_set_busy(true)
+	message.emit("Konto wird angelegt …")
+	_send(build_register(player_name, password), func(res: Dictionary):
+		if not res.ok:
+			_set_busy(false)
+			message.emit(res.error)
+			return
+		login(player_name, password))
+
+
+func login(player_name: String, password: String) -> void:
+	player_name = player_name.strip_edges()
+	if player_name == "" or password == "":
+		message.emit("Name und Passwort eingeben")
+		return
+	_set_busy(true)
+	message.emit("Anmelden …")
+	_send(build_login(player_name, password), func(res: Dictionary):
+		if not res.ok:
+			_set_busy(false)
+			message.emit(res.error)
+			return
+		var d: Dictionary = res.data
+		_access_token = str(d.get("swtoken", ""))
+		_id_token = str(d.get("swidtoken", ""))
+		if d.has("lookup") and d.has("validator"):
+			save.set_account("lookup", str(d.lookup))
+			save.set_account("validator", str(d.validator))
+		_logged_in(str(d.get("player_name", player_name))))
+
+
+## Gespeicherte Sitzung prüfen. Klappt es nicht (abgelaufen, offline), bleibt man einfach Gast.
+func auto_login() -> void:
+	var lookup := str(save.get_account("lookup", ""))
+	var validator := str(save.get_account("validator", ""))
+	if not available() or lookup == "" or validator == "":
+		return
+	_set_busy(true)
+	_send(build_validate(lookup, validator), func(res: Dictionary):
+		if not res.ok:
+			_set_busy(false)
+			# Nur bei klarer Absage vergessen; offline bleibt die Sitzung für den nächsten Start.
+			if not res.data.is_empty():
+				save.clear_account()
+			return
+		_access_token = str(res.data.get("swtoken", ""))
+		_id_token = str(res.data.get("swidtoken", ""))
+		_logged_in(str(res.data.get("player_name", save.get_account("name", "")))))
+
+
+func _logged_in(player_name: String) -> void:
+	username = player_name
+	save.set_account("name", username)
+	message.emit("Angemeldet als %s" % username)
+	pull()
+
+
+func logout() -> void:
+	_push_timer.stop()
+	username = ""
+	_access_token = ""
+	_id_token = ""
+	save.clear_account()
+	busy = false
+	message.emit("Abgemeldet. Dein Fortschritt bleibt auf diesem Gerät.")
+	state_changed.emit()
+
+
+## Online-Spielstand holen, mit dem lokalen zusammenführen und das Ergebnis zurückschreiben.
+func pull() -> void:
+	_set_busy(true)
+	_send(build_pull(), func(res: Dictionary):
+		_set_busy(false)
+		if res.ok and typeof(res.data.get("player_data")) == TYPE_DICTIONARY:
+			if save.merge(res.data.player_data):
+				message.emit("Fortschritt geladen")
+		# Ein neues Konto hat noch keine Daten; dann wird einfach der lokale Stand hochgeladen.
+		state_changed.emit()
+		push()
+		submit_best(), HTTPClient.METHOD_GET)
+
+
+func _on_save_changed() -> void:
+	if logged_in():
+		_push_timer.start()
+
+
+func push() -> void:
+	if not logged_in():
+		return
+	var now := Time.get_unix_time_from_system()
+	var ts := int(round((now - floorf(now)) * 1000.0))
+	_send(build_push(save.to_dict(), ts), func(res: Dictionary):
+		if not res.ok:
+			message.emit("Online speichern fehlgeschlagen")
+		submit_best())
+
+
+## Bester Highscore über alle Modi, mit Modus als Zusatzinfo.
+func best_score() -> Dictionary:
+	var best := {"score": 0, "difficulty": 0}
+	for d in LandingJudge.DIFFICULTY_KEYS.size():
+		var s := save.highscore(d, level_count)
+		if s > best.score:
+			best = {"score": s, "difficulty": d}
+	var q := save.quote(best.difficulty)
+	return {"score": best.score, "meta": {"mode": LandingJudge.DIFFICULTY_NAMES[best.difficulty], "quote": roundi(q.percent), "throws": q.throws}}
+
+
+## Trägt den Highscore automatisch ein, aber nur wenn er besser ist als der zuletzt eingetragene.
+func submit_best() -> void:
+	if not logged_in():
+		return
+	var b := best_score()
+	if b.score <= int(save.get_account("submitted", 0)):
+		return
+	save.set_account("submitted", b.score)
+	online.submit(username, b.score, b.meta)

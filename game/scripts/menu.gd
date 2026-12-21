@@ -8,7 +8,7 @@ signal difficulty_changed(difficulty: int)
 signal reset_records_requested
 signal mute_changed(muted: bool)
 signal music_changed(muted: bool)
-signal buy_requested(level: int)
+signal unlock_requested(level: int)
 
 var levels: Array = []
 var save: SaveData
@@ -33,9 +33,19 @@ var online: OnlineScores
 var _board_page: VBoxContainer
 var _board_list: VBoxContainer
 var _board_status: Label
-var _name_edit: LineEdit
+var _board_me: Label
+var _board_account_button: Button
 var _veil: ColorRect  # deckend, damit nichts vom Spiel durchscheint
-var _submit_button: Button
+## Freiwilliges Konto. Null = ohne Online-Funktionen.
+var account: Account
+var _account_button: Button
+var _account_page: VBoxContainer
+var _account_status: Label
+var _account_info: Label
+var _name_edit: LineEdit
+var _password_edit: LineEdit
+var _login_box: VBoxContainer
+var _logout_button: Button
 
 
 func _init(level_defs: Array, save_data: SaveData) -> void:
@@ -73,6 +83,10 @@ func _ready() -> void:
 	if online != null and online.available():
 		_main.add_child(_big_button("Bestenliste", _show_board))
 		_build_board_page()
+	if account != null and account.available():
+		_account_button = _big_button("", _show_account)
+		_main.add_child(_account_button)
+		_build_account_page()
 	_highscore = _label("", 22)
 	_main.add_child(_highscore)
 
@@ -169,11 +183,12 @@ func refresh() -> void:
 	if q.throws > 0:
 		lines.append("Quote: %d %% (%d von %d)" % [roundi(q.percent), q.hits, q.throws])
 	_highscore.text = "\n".join(lines)
+	if _account_button != null:
+		_account_button.text = "Konto: %s" % account.username if account.logged_in() else "Anmelden (freiwillig)"
 	_sound_button.text = "Ton: aus" if muted else "Ton: an"
 	_music_button.text = "Musik: aus" if music_muted else "Musik: an"
 	for c in _level_list.get_children():
 		c.queue_free()
-	var next := save.next_locked(levels.size())
 	for i in levels.size():
 		var b := save.best(i, difficulty)
 		var info := "noch kein Sieg"
@@ -181,22 +196,26 @@ func refresh() -> void:
 			info = "Rekord +%d" % b.best_throw
 		var action := func(): play_requested.emit(i)
 		var cost := int(levels[i].get("cost", 0))
+		var unlockable := false
 		if not save.is_unlocked(i):
-			if i == next and save.aura() >= cost:
-				info = "Kaufen: %d Aura" % cost
-				action = func(): buy_requested.emit(i)
-			elif i == next:
-				info = "Fehlen: %d Aura" % (cost - save.aura())
-				action = func(): pass
-			else:
-				info = "Gesperrt"
-				action = func(): pass
+			action = func(): pass
+			match save.unlock_block(i, cost, levels.size()):
+				"":
+					info = "Freischalten!"
+					action = func(): unlock_requested.emit(i)
+					unlockable = true
+				"previous":
+					info = "Erst Level %d schaffen" % i
+				"aura":
+					info = "Ab %d Aura (fehlen %d)" % [cost, cost - save.aura()]
+				_:
+					info = "Gesperrt"
 		var button := _big_button("%d · %s\n%s" % [i + 1, levels[i].name, info], action)
-		button.disabled = not save.is_unlocked(i) and not info.begins_with("Kaufen")
+		button.disabled = not save.is_unlocked(i) and not unlockable
 		button.custom_minimum_size = Vector2(0, 76)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.add_theme_font_size_override("font_size", 17)
-		if info.begins_with("Kaufen"):
+		if unlockable:
 			button.add_theme_color_override("font_color", Color("#c2703a"))
 		_level_list.add_child(button)
 	_reset_armed = false
@@ -208,25 +227,25 @@ func _show_main() -> void:
 	_level_page.visible = false
 	if _board_page != null:
 		_board_page.visible = false
+	if _account_page != null:
+		_account_page.visible = false
+	refresh()
+
+
+func _hide_pages() -> void:
+	for p in [_main, _level_page, _board_page, _account_page]:
+		if p != null:
+			p.visible = false
 
 
 func _show_levels() -> void:
 	refresh()
-	_main.visible = false
+	_hide_pages()
 	_level_page.visible = true
 
 
 # --- Online-Bestenliste --------------------------------------------------------
-
-## Was eingetragen wird: Highscore des aktuellen Modus (Summe der besten Würfe, schon mit
-## Modus-Faktor gewichtet). Quote und Modus gehen als Zusatzinfo mit.
-func online_score() -> Dictionary:
-	var q := save.quote(difficulty)
-	return {
-		"score": save.highscore(difficulty, levels.size()),
-		"meta": {"mode": LandingJudge.DIFFICULTY_NAMES[difficulty], "quote": roundi(q.percent), "throws": q.throws},
-	}
-
+# Ansehen geht immer. Eingetragen wird nur mit Konto, automatisch mit dem besten Highscore.
 
 func _build_board_page() -> void:
 	_board_page = _page()
@@ -236,79 +255,120 @@ func _build_board_page() -> void:
 	_board_page.add_child(_board_list)
 	_board_status = _label("", 18)
 	_board_page.add_child(_board_status)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_name_edit = LineEdit.new()
-	_name_edit.placeholder_text = "Dein Name"
-	_name_edit.max_length = 16
-	_name_edit.custom_minimum_size = Vector2(0, 60)
-	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_edit.add_theme_font_size_override("font_size", 24)
-	row.add_child(_name_edit)
-	_name_edit.text_changed.connect(_remember_name)
-	var dice := _big_button("Zufall", func():
-		_name_edit.text = OnlineScores.random_name()
-		_remember_name(_name_edit.text))
-	dice.custom_minimum_size = Vector2(110, 60)
-	dice.add_theme_font_size_override("font_size", 20)
-	row.add_child(dice)
-	_board_page.add_child(row)
-	_submit_button = _big_button("", _submit_score)
-	_board_page.add_child(_submit_button)
+	_board_me = _label("", 20)
+	_board_page.add_child(_board_me)
+	_board_account_button = _big_button("Konto anlegen oder anmelden", _show_account)
+	_board_page.add_child(_board_account_button)
 	_board_page.add_child(_big_button("Zurück", _show_main))
 	online.scores_loaded.connect(_show_entries)
-	online.submitted.connect(func(ok): if ok: _board_status.text = "Eingetragen!"; online.fetch())
+	online.submitted.connect(func(ok): if ok and _board_page.visible: online.fetch(50))
 	online.failed.connect(func(msg): _board_status.text = msg)
 	_board_page.visible = false
 
 
 func _show_board() -> void:
-	_main.visible = false
-	_level_page.visible = false
+	_hide_pages()
 	_board_page.visible = true
-	var nick := str(save.get_setting("nickname", ""))
-	if nick == "":
-		# Zufallsname nur beim allerersten Mal; danach bleibt der Name stehen.
-		nick = OnlineScores.random_name()
-		_remember_name(nick)
-	_name_edit.text = nick
-	var s := online_score()
-	_submit_button.text = "Eintragen: %d (%s)" % [s.score, s.meta.mode]
-	_submit_button.disabled = s.score <= 0
+	var signed_in := account != null and account.logged_in()
+	if signed_in:
+		var b := account.best_score()
+		_board_me.text = "Du bist dabei als %s, dein bester Highscore (%d, %s) wird automatisch eingetragen." % [account.username, b.score, b.meta.mode]
+	else:
+		_board_me.text = "Eintragen geht nur mit Konto. Dann zählt automatisch dein bester Highscore."
+	_board_account_button.visible = not signed_in and account != null and account.available()
 	_board_status.text = "Lädt …"
-	online.fetch(10)
+	online.fetch(50)
 
 
 func _show_entries(entries: Array) -> void:
 	for c in _board_list.get_children():
 		c.queue_free()
-	_board_status.text = "" if not entries.is_empty() else "Noch keine Einträge. Sei die erste Flasche!"
-	for i in entries.size():
-		var e: Dictionary = entries[i]
+	var top := OnlineScores.best_per_player(entries, 10)
+	_board_status.text = "" if not top.is_empty() else "Noch keine Einträge. Sei die erste Flasche!"
+	var me := account.username.to_lower() if account != null else ""
+	for i in top.size():
+		var e: Dictionary = top[i]
 		var meta: Dictionary = e.meta
 		var extra := ""
 		if meta.has("quote"):
 			extra = "  ·  %s %%  ·  %s" % [str(meta.quote), str(meta.get("mode", ""))]
 		var l := _label("%d. %s  %d%s" % [i + 1, e.name, e.score, extra], 20)
+		if me != "" and str(e.name).to_lower() == me:
+			l.add_theme_color_override("font_color", Color("#c2703a"))
 		_board_list.add_child(l)
 
 
-## Merkt sich jeden Namen sofort, auch ohne Eintragen. Leere Eingaben werden nicht gespeichert.
-func _remember_name(text: String) -> void:
-	var nick := text.strip_edges()
-	if nick != "":
-		save.set_setting("nickname", nick)
+# --- Konto ---------------------------------------------------------------------
+
+func _build_account_page() -> void:
+	_account_page = _page()
+	_account_page.add_child(_label("Konto", 48))
+	_account_info = _label("", 20)
+	_account_page.add_child(_account_info)
+	_login_box = VBoxContainer.new()
+	_login_box.add_theme_constant_override("separation", 12)
+	_account_page.add_child(_login_box)
+	_name_edit = _field("Name (3–16 Zeichen)", false)
+	_password_edit = _field("Passwort (ab 6 Zeichen)", true)
+	_password_edit.text_submitted.connect(func(_t): _do_login())
+	_login_box.add_child(_big_button("Anmelden", _do_login))
+	_login_box.add_child(_big_button("Neues Konto anlegen", func():
+		account.register(_name_edit.text, _password_edit.text)))
+	_logout_button = _big_button("Abmelden", func(): account.logout())
+	_account_page.add_child(_logout_button)
+	_account_status = _label("", 18)
+	_account_page.add_child(_account_status)
+	_account_page.add_child(_big_button("Zurück", _show_main))
+	account.message.connect(func(t): _account_status.text = t)
+	account.state_changed.connect(_on_account_state)
+	_account_page.visible = false
 
 
-func _submit_score() -> void:
-	var nick := _name_edit.text.strip_edges()
-	if nick == "":
-		nick = OnlineScores.random_name()
-		_name_edit.text = nick
-	save.set_setting("nickname", nick)
-	var s := online_score()
-	_board_status.text = "Wird eingetragen …"
-	online.submit(nick, s.score, s.meta)
+func _field(placeholder: String, secret: bool) -> LineEdit:
+	var e := LineEdit.new()
+	e.placeholder_text = placeholder
+	e.secret = secret
+	e.max_length = 16 if not secret else 64
+	e.custom_minimum_size = Vector2(0, 60)
+	e.add_theme_font_size_override("font_size", 24)
+	_login_box.add_child(e)
+	return e
+
+
+func _do_login() -> void:
+	account.login(_name_edit.text, _password_edit.text)
+
+
+func _on_account_state() -> void:
+	if account.logged_in():
+		_password_edit.text = ""
+	refresh()
+	if _account_page.visible:
+		_update_account_page()
+	if _board_page != null and _board_page.visible:
+		_show_board()
+
+
+func _show_account() -> void:
+	_hide_pages()
+	_account_page.visible = true
+	_account_status.text = ""
+	_update_account_page()
+
+
+func _update_account_page() -> void:
+	var on := account.logged_in()
+	_login_box.visible = not on
+	_logout_button.visible = on
+	for c in _login_box.get_children():
+		if c is Button:
+			c.disabled = account.busy
+		elif c is LineEdit:
+			c.editable = not account.busy
+	if on:
+		_account_info.text = "Angemeldet als %s.\nDein Fortschritt wird online gesichert und dein bester Highscore landet automatisch in der Bestenliste." % account.username
+	else:
+		_account_info.text = "Freiwillig: Mit Konto bleibt dein Fortschritt erhalten, auch auf anderen Geräten, und du kommst in die Bestenliste. Keine E-Mail nötig."
 
 
 func _cycle_difficulty() -> void:

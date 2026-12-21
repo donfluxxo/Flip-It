@@ -11,3 +11,7 @@ donfluxxo konnte die Flasche gut greifen, verlor sie bei schnellen Würfen aber 
 ## 2026-12-11 · Wurfweite beim Ausholen am langen Hebel
 
 donfluxxo meldete weiterhin zu weite Würfe. Die Feder begrenzt jetzt auch den Vorschub der Flaschenmitte und den Aufbau von Drehung während des Griffs. Für den nächsten Spieltest zeigt die Sandbox Höhe und seitliche Strecke nach der Landung an und holt seitlich oder unten verschwundene Flaschen selbst zurück. [Aktueller Entwurf](GAME_DESIGN.md)
+
+## 2026-12-21 · Freischalten ohne Aura-Abzug, freiwillige Konten, Bestenliste nur mit Konto
+
+Nach Spieltests im Bekanntenkreis (sehr gute Resonanz) wollte donfluxxo drei Änderungen: Level werden nicht mehr freigekauft, sondern freigeschaltet. Die Aura ist nur noch eine Schwelle und bleibt auf dem Konto, außerdem muss das Level davor einmal geschafft sein. Damit man nach ein paar Tagen nicht von vorn anfängt, gibt es ein freiwilliges Konto (Name + Passwort), das den Fortschritt online sichert. In die Bestenliste kommt man nur noch mit Konto, und zwar automatisch mit dem besten Highscore; manuelles Eintragen und Nicknames entfallen. Ansehen kann die Liste jeder. [Details](../internal/CLAUDE_VARIANTE.md) · [Log](../internal/PROGRESS_LOG.md)

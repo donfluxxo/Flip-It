@@ -49,7 +49,7 @@ func _run() -> void:
 	await test_camera_follow()
 	await test_progress()
 	test_online_scores()
-	await test_nickname_sticks()
+	test_account()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
 	# Spiel vor dem Beenden abbauen, damit laufende Klänge sauber gestoppt sind.
 	lab.game.queue_free()
@@ -608,8 +608,15 @@ func test_progress() -> void:
 	check("Am Anfang ist nur Level 1 frei", sd.is_unlocked(0) and not sd.is_unlocked(1) and sd.next_locked(n) == 1)
 	check("Aura fällt nie unter 0", sd.add_aura(-300) == 0)
 	sd.add_aura(1200)
-	check("Nur das nächste Level ist kaufbar", not sd.buy(2, 0, n) and sd.buy(1, 1000, n) and sd.aura() == 200 and sd.is_unlocked(1), "Konto %d" % sd.aura())
-	check("Ohne genug Aura kein Kauf", not sd.buy(2, 2000, n) and not sd.is_unlocked(2))
+	check("Ohne Sieg im Level davor kein Freischalten", sd.unlock_block(1, 1000, n) == "previous" and not sd.unlock(1, 1000, n))
+	sd.record_win(0, 2, 300, 1, false)
+	check("Sieg zählt in jedem Modus", sd.has_won(0) and not sd.has_won(1))
+	check("Nur das nächste Level ist freischaltbar", not sd.unlock(2, 0, n) and sd.unlock_block(2, 0, n) == "order")
+	check("Freischalten kostet keine Aura", sd.unlock(1, 1000, n) and sd.aura() == 1200 and sd.is_unlocked(1), "Konto %d" % sd.aura())
+	sd.record_win(1, 1, 300, 1, false)
+	check("Aura ist nur Schwelle", sd.unlock_block(2, 2000, n) == "aura" and not sd.unlock(2, 2000, n) and not sd.is_unlocked(2))
+	sd.add_aura(-1000)
+	check("Freigeschaltet bleibt frei, auch wenn die Aura wieder sinkt", sd.is_unlocked(1))
 	sd.add_throw(1, true)
 	sd.add_throw(1, false)
 	sd.add_throw(1, false)
@@ -636,8 +643,21 @@ func test_progress() -> void:
 	check("Fail zieht vom Konto ab und zählt als Wurf", g.save.aura() < 5000 and g.save.quote(g.judge.difficulty).throws == 1, "Konto %d" % g.save.aura())
 	g.load_level(0)
 	check("Weiter-Knopf überspringt gesperrte Level", g._step_unlocked(1) == 0)
-	g._buy_level(1)
-	check("Kaufen aus dem Menü schaltet frei und bucht ab", g.save.is_unlocked(1) and g._step_unlocked(1) == 1 and g.aura == g.save.aura())
+	var before_aura: int = g.save.aura()
+	g.save.record_win(0, g.judge.difficulty, 100, 1, false)
+	g._unlock_level(1)
+	check("Freischalten aus dem Menü lässt die Aura stehen", g.save.is_unlocked(1) and g._step_unlocked(1) == 1 and g.save.aura() == before_aura)
+	# Alte Spielstände: gekaufte Level bleiben frei, die bezahlte Aura kommt einmal zurück.
+	var old_path := "user://test_migrate.cfg"
+	var old := ConfigFile.new()
+	old.set_value("profile", "aura", 50)
+	old.set_value("profile", "unlocked", [1, 2])
+	old.save(old_path)
+	var migrated := SaveData.new(old_path)
+	var refund := int(Levels.all()[1].cost) + int(Levels.all()[2].cost)
+	check("Alter Stand bekommt Kaufpreise zurück", migrated.aura() == 50 + refund and migrated.is_unlocked(2), "Konto %d" % migrated.aura())
+	check("Rückerstattung nur einmal", SaveData.new(old_path).aura() == 50 + refund)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(old_path))
 
 
 ## Ohne Netz: Anfrage-Aufbau wie das offizielle SilentWolf-Plugin und Auswertung der Antwort.
@@ -661,25 +681,62 @@ func test_online_scores() -> void:
 	var short := OnlineScores.parse_scores('{"success": true, "top_scores": [{"sid": "x", "pn": "FlaschenFux", "s": 3700, "md": {"quote": 34, "mode": "Normal"}, "position": 1}]}')
 	check("Echte API-Antwort mit Kurzschlüsseln (pn, s, md)", short.size() == 1 and short[0].name == "FlaschenFux" and short[0].score == 3700 and short[0].meta.quote == 34, str(short))
 	check("Kaputte Antwort ergibt leere Liste", OnlineScores.parse_scores("kein json").is_empty())
-	check("Zufallsname", OnlineScores.random_name().length() >= 6)
+	var dupes := [{"name": "Fux", "score": 900, "meta": {}}, {"name": "fux", "score": 800, "meta": {}}, {"name": "B", "score": 700, "meta": {}}, {"name": "C", "score": 600, "meta": {}}]
+	var best := OnlineScores.best_per_player(dupes, 2)
+	check("Bestenliste: pro Spieler nur der beste Score", best.size() == 2 and best[0].score == 900 and best[1].name == "B", str(best))
 	o.free()
 
 
-func test_nickname_sticks() -> void:
-	print("Nickname bleibt stehen")
+## Konto ohne Netz: Anfragen wie das Plugin, Spielstand zusammenführen, Menü für Gäste.
+func test_account() -> void:
+	print("Konto und Online-Spielstand (ohne Netz)")
+	var path := "user://test_account.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var sd := SaveData.new(path)
+	var o := OnlineScores.new()
+	o.api_key = "KEY"
+	o.game_id = "flipit"
+	var acc := Account.new(o, sd, Levels.all().size())
+	check("Eingaben prüfen", Account.check_input("ab", "geheim1") != "" and Account.check_input("Fux", "123") != "" and Account.check_input("Fux", "geheim1") == "")
+	var reg: Dictionary = acc.build_register("Fux", "geheim1")
+	var rb: Dictionary = JSON.parse_string(reg.body)
+	check("Registrieren: Name + Passwort, keine E-Mail", reg.url.ends_with("/create_new_player") and rb.player_name == "Fux" and rb.confirm_password == "geheim1" and not rb.has("email"))
+	var lg: Dictionary = acc.build_login("Fux", "geheim1")
+	var lb: Dictionary = JSON.parse_string(lg.body)
+	check("Anmelden bleibt gespeichert (remember me)", lg.url.ends_with("/login_player") and lb.username == "Fux" and lb.remember_me == "true")
+	acc.username = "Fux"
+	sd.add_aura(700)
+	var data := sd.to_dict()
+	var push: Dictionary = acc.build_push(data, 42)
+	var ph: PackedStringArray = push.headers
+	check("Hochladen mit Prüfsumme wie im Plugin", push.url.ends_with("/push_player_data") and ("x-sw-act-dig: " + ("Fux" + JSON.stringify(data) + "42").md5_text()) in ph)
+	check("Spielstand holen", acc.build_pull().url.ends_with("/get_player_data/flipit/Fux"))
+	sd.set_setting("muted", true)
+	sd.set_account("lookup", "geheim")
+	check("Einstellungen und Sitzung werden nicht hochgeladen", not sd.to_dict().has("settings") and not sd.to_dict().has("account") and sd.to_dict().profile.aura == 700)
+	# Online-Stand von einem anderen Gerät, wie er aus JSON zurückkommt (Zahlen als float).
+	var remote: Dictionary = JSON.parse_string(JSON.stringify({"profile": {"aura": 3000.0, "unlocked": [1.0, 2.0], "version": 2}, "level_0_normal": {"best_throw": 900, "wins": 3},
+		"stats_normal": {"throws": 40, "hits": 10}}))
+	sd.record_win(0, 1, 1200, 2, false)
+	check("Zusammenführen ändert etwas", sd.merge(remote))
+	var b0 := sd.best(0, 1)
+	check("Zusammenführen verliert nichts", sd.aura() == 3000 and sd.is_unlocked(2) and b0.best_throw == 1200 and b0.wins == 3 and b0.most_flips == 2, "%d %s" % [sd.aura(), str(b0)])
+	check("Quote kommt als Paar vom Stand mit mehr Würfen", sd.quote(1).throws == 40 and sd.quote(1).hits == 10)
+	check("Nochmal zusammenführen ändert nichts", not sd.merge(remote))
+	var sb := acc.best_score()
+	check("Bester Highscore über alle Modi", sb.score == sd.highscore(1, Levels.all().size()) and sb.meta.mode == "Normal", str(sb))
+	sd.clear()
+	check("Fortschritt löschen behält die Anmeldung", str(sd.get_account("lookup", "")) == "geheim" and sd.aura() == 0)
+	check("Fehlertexte", Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, '{"success": false, "error": "Username already exists"}').error == "Den Namen gibt es schon" \
+		and Account.parse_response(HTTPRequest.RESULT_CANT_CONNECT, 0, "").error == "Keine Verbindung" and Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, '{"success": true}').ok)
+	acc.free()
+	o.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# Menü: Gäste sehen die Liste, können sich aber nicht eintragen.
 	var m = lab.game.menu
-	if m.online != null:
+	if m.online != null and m._board_page != null:
 		m.online.api_key = ""  # kein Netz im Test
-	var before := str(m.save.get_setting("nickname", ""))
-	m.save.set_setting("nickname", "")
-	m._show_board()
-	var first: String = m._name_edit.text
-	m._show_board()
-	check("Zufallsname nur beim ersten Mal, danach bleibt er", first != "" and m._name_edit.text == first, "%s / %s" % [first, m._name_edit.text])
-	m._name_edit.text = "Flaschengeist"
-	m._name_edit.text_changed.emit("Flaschengeist")
-	m._show_board()
-	check("Eingetippter Name steht wieder im Feld, auch ohne Eintragen", m._name_edit.text == "Flaschengeist", m._name_edit.text)
+		m._show_board()
+		check("Gast: Hinweis statt Eintragen", m._board_me.text.contains("nur mit Konto"))
 	check("Menü deckt das Spiel ganz ab", m._veil.color.a >= 0.999, str(m._veil.color.a))
-	m.save.set_setting("nickname", before)
 	m._show_main()
