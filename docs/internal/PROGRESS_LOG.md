@@ -172,3 +172,9 @@
 - Neu: `ThrowHint` (reine Zeichnung, keine Physik), gesteuert in `game.gd` (`hint_allowed`, `_update_hint`). Bedingung „noch keine Scores“ = kein Sieg in irgendeinem Level/Modus (`SaveData.has_won`).
 - Erkenntnis: Ein `draw`-Signal eines anderen Knotens kann nicht in dessen Canvas zeichnen; die Hand ist deshalb eine innere Klasse. Halbtransparenz per CanvasGroup statt Farb-Alpha, sonst werden überlappende Finger dunkel.
 - Tests: 139 von 139 bestanden (neu: startet ohne Siege, Greifen blendet aus, nach dem ersten Sieg nicht mehr). Einzelbilder per xvfb geprüft.
+
+## 2026-12-21 · Claude Code · Erklär-Hand überarbeitet
+
+- Feedback von donfluxxo: Die erste Hand sah seltsam aus. Vorlage waren Touch-Gesten-Icons (Zeigefinger, Hautfarbe, dicke Kontur, ohne Effekte drumherum) und eine Bildschirmaufnahme eines echten Wurfs (am Deckel greifen, ruhig hoch, schnippen, Flip im Uhrzeigersinn, kurze Landung rechts).
+- Neu: Hand aus Kreisen/Kapseln, die erst vergrößert in Konturfarbe und dann in Hautfarbe gezeichnet werden (gemeinsame Außenkontur ohne Polygon-Union). Bahn aus zwei quadratischen Bézierkurven: Ziehen mit beschleunigtem Parameter, Flug mit linearem Parameter (= Wurfparabel).
+- Tests: 139 von 139 bestanden. Ablauf als GIF in den Projektdateien geprüft.

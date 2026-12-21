@@ -1,27 +1,35 @@
 class_name ThrowHint
 extends Node2D
-## Erklär-Animation für neue Spieler: Eine halbtransparente Hand greift eine Geisterflasche,
-## zieht sie nach oben, wirft sie mit einem Flip, die Flasche landet, alles blendet aus.
-## Zug- und Wurfbahn erscheinen als gestrichelte Linien. Reine Zeichnung, keine Physik.
-## Die Geisterflasche liegt hinter der echten (z_index), die Hand davor (eigener Knoten).
+## Erklär-Animation für neue Spieler: Ein halbtransparenter Zeigefinger tippt auf den Deckel einer
+## Geisterflasche, zieht sie langsam hoch, schnippt sie nach oben rechts, die Flasche macht einen
+## Flip und landet ein Stück weiter. Die Bahn erscheint gestrichelt, danach blendet alles aus.
+## Reine Zeichnung, keine Physik. Vorlage: Bildschirmaufnahme eines echten Wurfs von donfluxxo.
+## Die Geisterflasche liegt hinter der echten (z_index), die Hand davor (eigene CanvasGroup).
 ## Wann sie läuft, entscheidet game.gd (nur ohne Scores, nach Nichtstun, nicht beim Greifen).
 
 ## Ablauf in Sekunden.
 const T_FADE_IN := 0.4
-const T_GRAB := 0.8
-const T_PULL := 1.7
-const T_FLY := 2.9
-const T_HOLD := 3.5
-const T_END := 4.1
+const T_TOUCH := 0.9
+const T_RELEASE := 2.2
+const T_LAND := 3.2
+const T_HOLD := 3.8
+const T_END := 4.4
 ## Schnelles Ausblenden, wenn der Spieler mittendrin selbst greift.
 const CANCEL_FADE := 0.2
-const ALPHA := 0.45
+const ALPHA := 0.55
 
-## Griffpunkt relativ zur Flaschenmitte (Bauch), Zug nach oben, Landung rechts davon.
-const GRIP := Vector2(0, 20)
-const PULL := Vector2(30, -230)
-const LAND := Vector2(250, 0)
-const ARC_HEIGHT := 230.0
+## Bahn der Flaschenmitte relativ zum Start (y nach unten). Ziehen: erst gerade hoch, dann
+## schneller nach oben rechts (quadratische Bézierkurve mit beschleunigtem Parameter).
+## Flug: Bézier mit linearem Parameter = echte Wurfparabel.
+const PULL_CTRL := Vector2(0, -110)
+const RELEASE := Vector2(40, -150)
+const FLY_CTRL := Vector2(150, -330)
+const LAND := Vector2(210, 0)
+## Drehung beim Loslassen (leicht nach rechts gekippt), danach ein voller Flip im Uhrzeigersinn.
+const RELEASE_ANGLE := 0.45
+## Fingerspitze sitzt auf dem Deckel.
+const TIP := Vector2(0, -80)
+const SKIN := Color("#F6C9A3")
 
 var start := Levels.START
 var t := -1.0
@@ -91,49 +99,63 @@ func alpha() -> float:
 	return a * ALPHA
 
 
-static func _ease(x: float) -> float:
+static func _smooth(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
 	return x * x * (3.0 - 2.0 * x)
 
 
-## Punkt der Zugbahn (0..1): leicht gebogen nach oben.
+static func _bezier(a: Vector2, c: Vector2, b: Vector2, u: float) -> Vector2:
+	return a.lerp(c, u).lerp(c.lerp(b, u), u)
+
+
+## Ziehen: erst ein Stück ruhig hoch, dann zum Schluss schnell (wie ein Schnipsen).
+func _pull_u() -> float:
+	var x := clampf((t - T_TOUCH) / (T_RELEASE - T_TOUCH), 0.0, 1.0)
+	if x < 0.7:
+		return 0.3 * _smooth(x / 0.7)
+	var y := (x - 0.7) / 0.3
+	return 0.3 + 0.7 * y * y
+
+
+func _fly_u() -> float:
+	return clampf((t - T_RELEASE) / (T_LAND - T_RELEASE), 0.0, 1.0)
+
+
 func pull_point(u: float) -> Vector2:
-	var p := start + PULL * u
-	p.x += sin(u * PI) * -18.0
-	return p
+	return start + _bezier(Vector2.ZERO, PULL_CTRL, RELEASE, u)
 
 
-## Punkt der Wurfbahn (0..1): Parabel von oben bis zur Landung.
 func fly_point(u: float) -> Vector2:
-	var a := start + PULL
-	var b := start + LAND
-	var p := a.lerp(b, u)
-	p.y -= sin(u * PI) * ARC_HEIGHT * (1.0 - u * 0.35)
-	return p
+	return start + _bezier(RELEASE, FLY_CTRL, LAND, u)
 
 
 ## Lage der Geisterflasche zur Zeit t: Mitte und Drehung.
 func bottle_pose() -> Array:
-	if t < T_GRAB:
-		return [start, 0.0]
-	if t < T_PULL:
-		var u := _ease((t - T_GRAB) / (T_PULL - T_GRAB))
-		return [pull_point(u), -0.25 * u]
-	if t < T_FLY:
-		var u := (t - T_PULL) / (T_FLY - T_PULL)
-		# Ein voller Flip im Flug, am Ende wieder aufrecht.
-		return [fly_point(u), -0.25 + (TAU + 0.25) * _ease(u)]
-	return [start + LAND, TAU]
+	if t < T_RELEASE:
+		var u := _pull_u()
+		return [pull_point(u), RELEASE_ANGLE * u]
+	var f := _fly_u()
+	# Drehung läuft gleichmäßig weiter und kommt zur Landung sanft aufrecht an.
+	var spin := lerpf(f, _smooth(f), f)
+	return [fly_point(f), lerpf(RELEASE_ANGLE, TAU, spin)]
 
 
-## Wo die Hand ist: erst über dem Griff, dann mit der Flasche, nach dem Wurf bleibt sie stehen.
-func hand_pose() -> Array:
-	var closed := t >= T_GRAB - 0.15 and t < T_PULL
-	if t < T_GRAB:
-		return [start + GRIP + Vector2(0, -30) * (1.0 - clampf(t / T_GRAB, 0.0, 1.0)), closed]
-	if t < T_PULL:
+## Fingerspitze: kommt von unten rechts, sitzt auf dem Deckel, schwingt nach dem Loslassen kurz nach.
+func hand_tip() -> Vector2:
+	if t < T_TOUCH:
+		var k := _smooth(t / T_TOUCH)
+		return start + TIP + Vector2(90, 120) * (1.0 - k)
+	if t < T_RELEASE:
 		var pose := bottle_pose()
-		return [pose[0] + GRIP.rotated(pose[1]), closed]
-	return [pull_point(1.0) + GRIP.rotated(-0.25), false]
+		return pose[0] + TIP.rotated(pose[1])
+	var rel := start + RELEASE + TIP.rotated(RELEASE_ANGLE)
+	var k := _smooth((t - T_RELEASE) / 0.6)
+	return rel + Vector2(10, -25) * k + Vector2(60, 90) * k * k
+
+
+## Die Hand zieht sich nach dem Loslassen zurück und blendet schneller aus als die Flasche.
+func hand_alpha() -> float:
+	return alpha() * (1.0 - _smooth((t - T_RELEASE - 0.1) / 0.5))
 
 
 func _draw() -> void:
@@ -141,18 +163,17 @@ func _draw() -> void:
 	if a <= 0.0:
 		return
 	var line := Color(BottleShape.OUTLINE, a)
-	# Zugbahn wächst mit, danach bleibt sie stehen.
-	var pull_u := clampf((t - T_GRAB) / (T_PULL - T_GRAB), 0.0, 1.0)
-	if pull_u > 0.0:
-		_dashed(_path(func(u): return pull_point(u) + GRIP, _ease(pull_u)), line)
-	var fly_u := clampf((t - T_PULL) / (T_FLY - T_PULL), 0.0, 1.0)
-	if fly_u > 0.0:
-		_dashed(_path(fly_point, fly_u), line)
-		# Kleiner Pfeil am Ende der fertigen Bahn.
-		if fly_u >= 1.0:
-			var tip := start + LAND + Vector2(0, -100)
-			draw_line(tip, tip + Vector2(-10, -14), line, 3.0)
-			draw_line(tip, tip + Vector2(10, -14), line, 3.0)
+	# Gestrichelte Bahn der Flaschenmitte, wächst mit.
+	if t > T_TOUCH:
+		var pts := PackedVector2Array()
+		var pu := _pull_u()
+		for i in 25:
+			pts.append(pull_point(pu * i / 24.0))
+		var fu := _fly_u()
+		if fu > 0.0:
+			for i in range(1, 31):
+				pts.append(fly_point(fu * i / 30.0))
+		_dashed(pts, line)
 	var pose := bottle_pose()
 	draw_set_transform(pose[0], pose[1])
 	draw_colored_polygon(BottleShape.SILHOUETTE, Color(1, 1, 1, a))
@@ -161,14 +182,6 @@ func _draw() -> void:
 	draw_polyline(_outline, line, 3.0, true)
 	draw_colored_polygon(Paint.rect_points(BottleShape.CAP_RECT), Color(BottleShape.CAP, a))
 	draw_set_transform(Vector2.ZERO)
-
-
-func _path(f: Callable, upto: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	var n := maxi(2, int(40 * upto))
-	for i in n + 1:
-		pts.append(f.call(upto * i / n))
-	return pts
 
 
 ## Gestrichelter Linienzug mit gleichmäßigen Strichen über Knicke hinweg.
@@ -182,10 +195,8 @@ func _dashed(pts: PackedVector2Array, color: Color, dash := 14.0, gap := 10.0) -
 		var pos := 0.0
 		while pos < seg:
 			var step := minf(left, seg - pos)
-			var p0 := a.lerp(b, pos / seg)
-			var p1 := a.lerp(b, (pos + step) / seg)
 			if on:
-				draw_line(p0, p1, color, 3.0, true)
+				draw_line(a.lerp(b, pos / seg), a.lerp(b, (pos + step) / seg), color, 3.0, true)
 			pos += step
 			left -= step
 			if left <= 0.0:
@@ -193,41 +204,56 @@ func _dashed(pts: PackedVector2Array, color: Color, dash := 14.0, gap := 10.0) -
 				left = dash if on else gap
 
 
-## Die Hand liegt als eigener Knoten vor der echten Flasche, die Geisterflasche dahinter.
+## Zeigefinger-Hand im Icon-Stil: Hautfarbe, kräftige dunkle Kontur, Zeigefinger nach oben links,
+## die übrigen Finger eingerollt, Daumen seitlich, Ärmel unten rechts.
+## Alle Formen werden erst etwas größer in Konturfarbe und dann in Hautfarbe gezeichnet. So entsteht
+## eine gemeinsame Außenkontur, ohne Polygone vereinigen zu müssen.
 class Hand extends Node2D:
 	var hint: ThrowHint
+	const STROKE := 3.5
+	## Formen in lokalen Koordinaten, Fingerspitze bei (0, 0), Hand hängt nach unten.
+	## ["c", Mitte, Radius] = Kreis, ["l", von, bis, Radius] = Kapsel, ["r", Rect2] = Rechteck.
+	const SHAPES := [
+		["l", Vector2(0, 11), Vector2(0, 70), 11.0],
+		["c", Vector2(22, 70), 11.0],
+		["c", Vector2(40, 74), 10.5],
+		["c", Vector2(55, 82), 9.5],
+		["r", Rect2(-11, 66, 70, 52)],
+		["c", Vector2(3, 112), 14.0],
+		["c", Vector2(45, 112), 14.0],
+		["l", Vector2(-6, 104), Vector2(-24, 82), 9.0],
+	]
+	const SLEEVE := Rect2(0, 122, 52, 44)
 
 	func _draw() -> void:
-		# Deckend zeichnen und als Ganzes durchsichtig machen, damit sich Striche nicht stapeln.
-		var a := hint.alpha()
+		var a := hint.hand_alpha()
 		get_parent().self_modulate.a = a
 		if a <= 0.0:
 			return
-		a = 1.0
-		var pose: Array = hint.hand_pose()
-		var p: Vector2 = pose[0]
-		var closed: bool = pose[1]
-		var fill := Color(BottleShape.PAPER, a)
-		var line := Color(BottleShape.OUTLINE, a)
-		# Doodle-Hand von rechts: Handfläche, vier Finger nach links, Daumen oben.
-		var palm := Rect2(p + Vector2(18, -26), Vector2(46, 52))
-		var reach := 14.0 if closed else 34.0
-		for i in 4:
-			var y := p.y - 19.0 + i * 13.0
-			var from := Vector2(palm.position.x + 6, y)
-			var to := Vector2(palm.position.x - reach + absf(i - 1.5) * 3.0, y)
-			_finger(from, to, fill, line)
-		var thumb_to := p + (Vector2(4, -36) if closed else Vector2(-6, -48))
-		_finger(Vector2(palm.position.x + 12, palm.position.y + 4), thumb_to, fill, line)
-		draw_rect(palm, fill)
-		draw_rect(palm, line, false, 3.0)
-		# Ärmel als Andeutung.
-		draw_line(Vector2(palm.end.x, palm.position.y + 6), Vector2(palm.end.x + 40, palm.position.y + 14), line, 3.0)
-		draw_line(Vector2(palm.end.x, palm.end.y - 6), Vector2(palm.end.x + 40, palm.end.y + 2), line, 3.0)
+		draw_set_transform(hint.hand_tip(), -0.35, Vector2(0.8, 0.8))
+		var ink := BottleShape.OUTLINE
+		# Ärmel hinter der Hand.
+		draw_rect(SLEEVE.grow(STROKE), ink)
+		draw_rect(SLEEVE, Color("#D9E6EC"))
+		for s in SHAPES:
+			_shape(s, STROKE, ink)
+		for s in SHAPES:
+			_shape(s, 0.0, ThrowHint.SKIN)
+		# Innenlinien: Fingernagel, Falten der eingerollten Finger, Daumenansatz.
+		draw_arc(Vector2(0, 12), 6.0, PI * 1.05, PI * 1.95, 8, Color(ink, 0.55), 2.0)
+		draw_line(Vector2(0, 46), Vector2(7, 46), Color(ink, 0.7), 2.5)
+		for x in [11.0, 31.0, 48.0]:
+			draw_line(Vector2(x, 76), Vector2(x + 2, 88), ink, 2.5)
+		draw_arc(Vector2(-8, 100), 10.0, -PI * 0.1, PI * 0.5, 8, ink, 2.5)
+		draw_set_transform(Vector2.ZERO)
 
-
-	func _finger(from: Vector2, to: Vector2, fill: Color, line: Color) -> void:
-		draw_line(from, to, line, 14.0)
-		draw_circle(to, 7.0, line)
-		draw_line(from, to, fill, 9.0)
-		draw_circle(to, 4.5, fill)
+	func _shape(s: Array, grow: float, color: Color) -> void:
+		match s[0]:
+			"c":
+				draw_circle(s[1], s[2] + grow, color)
+			"l":
+				draw_line(s[1], s[2], color, 2.0 * (s[3] + grow))
+				draw_circle(s[1], s[3] + grow, color)
+				draw_circle(s[2], s[3] + grow, color)
+			"r":
+				draw_rect(s[1].grow(grow), color)
