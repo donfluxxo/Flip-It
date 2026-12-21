@@ -301,8 +301,8 @@ func _build_account_page() -> void:
 	_login_box = VBoxContainer.new()
 	_login_box.add_theme_constant_override("separation", 12)
 	_account_page.add_child(_login_box)
-	_name_edit = _field("Name (3–16 Zeichen)", false)
-	_password_edit = _field("Passwort (ab 6 Zeichen)", true)
+	_name_edit = _field("Name (a–z, 0–9, 3–16 Zeichen)", false)
+	_password_edit = _field("Passwort (8+, Aa und Ziffer)", true)
 	_password_edit.text_submitted.connect(func(_t): _do_login())
 	_login_box.add_child(_big_button("Anmelden", _do_login))
 	_login_box.add_child(_big_button("Neues Konto anlegen", func():

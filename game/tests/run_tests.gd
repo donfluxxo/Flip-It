@@ -707,7 +707,11 @@ func test_account() -> void:
 	o.api_key = "KEY"
 	o.game_id = "flipit"
 	var acc := Account.new(o, sd, Levels.all().size())
-	check("Eingaben prüfen", Account.check_input("ab", "geheim1") != "" and Account.check_input("Fux", "123") != "" and Account.check_input("Fux", "geheim1") == "")
+	check("Eingaben prüfen", Account.check_input("ab", "Geheim123") != "" and Account.check_input("Fux", "Ge1") != "" and Account.check_input("Fux", "geheim123") != "" \
+		and Account.check_input("Fux", "GEHEIMNIS1") != "" and Account.check_input("Fux", "Geheimnis") != "" and Account.check_input("Fux_99", "Geheim123") == "")
+	check("Umlaute im Namen werden abgefangen", Account.check_input("xXdrachntötaxX", "Geheim123").contains("Umlaute"))
+	check("Unbekannter Name heißt nicht „gibt es schon“", Account.translate_error("User does not exist.").contains("noch nicht") and Account.translate_error("Username already exists").contains("schon"))
+	check("Unbekannte Fehler zeigen den Originaltext", Account.translate_error("Something odd").contains("Something odd"))
 	var reg: Dictionary = acc.build_register("Fux", "geheim1")
 	var rb: Dictionary = JSON.parse_string(reg.body)
 	check("Registrieren: Name + Passwort, keine E-Mail", reg.url.ends_with("/create_new_player") and rb.player_name == "Fux" and rb.confirm_password == "geheim1" and not rb.has("email"))
@@ -737,7 +741,7 @@ func test_account() -> void:
 	check("Bester Highscore über alle Modi", sb.score == sd.highscore(1, Levels.all().size()) and sb.meta.mode == "Normal", str(sb))
 	sd.clear()
 	check("Fortschritt löschen behält die Anmeldung", str(sd.get_account("lookup", "")) == "geheim" and sd.aura() == 0)
-	check("Fehlertexte", Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, '{"success": false, "error": "Username already exists"}').error == "Den Namen gibt es schon" \
+	check("Fehlertexte", Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, '{"success": false, "error": "Incorrect username or password."}').error == "Name oder Passwort falsch" \
 		and Account.parse_response(HTTPRequest.RESULT_CANT_CONNECT, 0, "").error == "Keine Verbindung" and Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, '{"success": true}').ok)
 	acc.free()
 	o.free()

@@ -158,3 +158,11 @@
 
 - `SaveData.auto_unlock` schaltet der Reihe nach alles frei, wofür die Bedingungen erfüllt sind. Aufrufe: nach jedem Wurf (Banner „Level N freigeschaltet: Name!“ mit Fanfare) und in `Menu.refresh` (deckt Spielstart, alte Stände und das Zusammenführen mit dem Online-Stand ab). Der Freischalt-Knopf im Menü ist weg; gesperrte Level zeigen weiter den Grund.
 - Tests: 132 von 132 bestanden.
+
+## 2026-12-21 · Claude Code · Konto-Fehler aus dem ersten iPhone-Test
+
+- Befund (itch.io, iPhone Safari): „Neues Konto anlegen“ mit `xXdrachntötaxX` meldete „Name oder Passwort falsch“, und beim Tippen war das Bild nach rechts abgeschnitten.
+- Ursache 1: `check_input` erlaubte Passwörter ab 6 Zeichen; SilentWolf verlangt laut Doku mindestens 8 mit Groß-, Kleinbuchstaben und Ziffer. Die Serverfehler wurden zudem pauschal übersetzt; „User does not exist“ wäre sogar als „Den Namen gibt es schon“ erschienen. Jetzt: Passwortregel vorab geprüft, Namen nur `A–Z a–z 0–9 _ -` (Umlaute vorsichtshalber raus), unbekannte Serverfehler kommen mit Originaltext, Fehler beim Anlegen und beim Anmelden direkt danach sind getrennt benannt.
+- Ursache 2: iOS zoomt beim Fokus auf ein Eingabefeld unter 16 px Schrift. Godots verstecktes Eingabefeld hat keine Schriftgröße. `head_include` setzt jetzt `font-size: 16px` für `input`/`textarea` und `maximum-scale=1`.
+- Noch nicht live bestätigt: Die echte Fehlermeldung des Servers kennen wir nicht, weil die API aus der Cloud gesperrt ist. Der nächste Test zeigt sie, falls es weiter hakt.
+- Tests: 135 von 135 bestanden.

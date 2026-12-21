@@ -23,6 +23,7 @@ var busy := false
 var _access_token := ""
 var _id_token := ""
 var _push_timer: Timer
+var _after_register := false
 
 
 func _init(online_scores: OnlineScores, save_data: SaveData, levels: int) -> void:
@@ -90,13 +91,19 @@ func build_push(data: Dictionary, timestamp: int) -> Dictionary:
 
 
 ## Prüft Name und Passwort vor dem Senden, damit Fehler gleich auf Deutsch kommen.
+## Namen nur aus a–z, 0–9, _ und -: Umlaute und Sonderzeichen machen beim Server Ärger.
+## Passwortregeln wie bei SilentWolf: ab 8 Zeichen, Groß- und Kleinbuchstaben und eine Ziffer.
 static func check_input(player_name: String, password: String) -> String:
-	if player_name.length() < 3:
-		return "Name: mindestens 3 Zeichen"
-	if player_name.length() > 16:
-		return "Name: höchstens 16 Zeichen"
-	if password.length() < 6:
-		return "Passwort: mindestens 6 Zeichen"
+	if player_name.length() < 3 or player_name.length() > 16:
+		return "Name: 3 bis 16 Zeichen"
+	var name_rx := RegEx.create_from_string("^[A-Za-z0-9_-]+$")
+	if name_rx.search(player_name) == null:
+		return "Name: nur Buchstaben ohne Umlaute, Ziffern, _ und -"
+	if password.length() < 8:
+		return "Passwort: mindestens 8 Zeichen"
+	for rule in [["[a-z]", "einen Kleinbuchstaben"], ["[A-Z]", "einen Großbuchstaben"], ["[0-9]", "eine Ziffer"]]:
+		if RegEx.create_from_string(rule[0]).search(password) == null:
+			return "Passwort braucht %s" % rule[1]
 	return ""
 
 
@@ -112,15 +119,20 @@ static func parse_response(result: int, code: int, body: String) -> Dictionary:
 	return {"ok": true, "data": data, "error": ""}
 
 
+## Bekannte Fehler auf Deutsch. Alles andere kommt mit dem Originaltext, damit man es melden kann.
 static func translate_error(text: String) -> String:
 	var t := text.to_lower()
-	if "exist" in t or "taken" in t or "already" in t:
+	if "not confirmed" in t:
+		return "Konto noch nicht bestätigt (im SilentWolf-Dashboard E-Mail-Bestätigung ausschalten)"
+	if "does not exist" in t or "not found" in t or "no user" in t:
+		return "Diesen Namen gibt es noch nicht. Erst „Neues Konto anlegen“."
+	if "already" in t or "taken" in t or "exists" in t:
 		return "Den Namen gibt es schon"
-	if "password" in t and ("incorrect" in t or "wrong" in t or "invalid" in t):
+	if "incorrect username or password" in t or "wrong password" in t or "incorrect password" in t:
 		return "Name oder Passwort falsch"
-	if "not found" in t or "no user" in t or "user does not" in t:
-		return "Name oder Passwort falsch"
-	return text
+	if "password" in t and ("policy" in t or "conform" in t or "length" in t or "weak" in t):
+		return "Passwort zu schwach: ab 8 Zeichen, Groß- und Kleinbuchstaben und eine Ziffer (%s)" % text
+	return "Fehler vom Server: %s" % text
 
 
 # --- Ablauf --------------------------------------------------------------------
@@ -158,8 +170,9 @@ func register(player_name: String, password: String) -> void:
 	_send(build_register(player_name, password), func(res: Dictionary):
 		if not res.ok:
 			_set_busy(false)
-			message.emit(res.error)
+			message.emit("Konto anlegen fehlgeschlagen: " + res.error)
 			return
+		_after_register = true
 		login(player_name, password))
 
 
@@ -171,9 +184,11 @@ func login(player_name: String, password: String) -> void:
 	_set_busy(true)
 	message.emit("Anmelden …")
 	_send(build_login(player_name, password), func(res: Dictionary):
+		var fresh := _after_register
+		_after_register = false
 		if not res.ok:
 			_set_busy(false)
-			message.emit(res.error)
+			message.emit(("Konto angelegt, aber Anmelden fehlgeschlagen: " if fresh else "") + res.error)
 			return
 		var d: Dictionary = res.data
 		_access_token = str(d.get("swtoken", ""))
