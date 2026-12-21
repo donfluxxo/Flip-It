@@ -52,6 +52,13 @@ var show_menu_on_start := true
 var sfx: Sfx
 var online: OnlineScores
 var account: Account
+## Erklär-Animation für ganz neue Spieler (noch kein Sieg in irgendeinem Level).
+var hint: ThrowHint
+## Erstes Abspielen kurz nach Spielbeginn, danach erst nach längerem Nichtstun wieder.
+const HINT_FIRST_DELAY := 1.0
+const HINT_IDLE_DELAY := 6.0
+var _hint_idle := 0.0
+var _hint_wait := HINT_FIRST_DELAY
 ## Zeit seit dem Ergebnis; erst danach zählt ein Tippen als "nochmal", damit das Loslassen nicht sofort neu startet.
 const RESULT_TAP_DELAY := 0.35
 var _result_time := 0.0
@@ -62,6 +69,8 @@ func _ready() -> void:
 	add_child(_level_root)
 	bottle = Bottle.new()
 	add_child(bottle)
+	hint = ThrowHint.new()
+	add_child(hint)
 	fx = Fx.new()
 	fx.follow_target = bottle
 	add_child(fx)
@@ -255,6 +264,9 @@ func try_grab(id: int, world: Vector2) -> bool:
 	_pointer_prev = world
 	_pointer_vel = Vector2.ZERO
 	bottle.grab(world)
+	hint.cancel()
+	_hint_idle = 0.0
+	_hint_wait = HINT_IDLE_DELAY
 	judge.on_grab()
 	Sfx.play("grab")
 	return true
@@ -423,7 +435,35 @@ func _on_result() -> void:
 	hud.set_stats(attempts, wins, megas, aura)
 
 
-func _process(_delta: float) -> void:
+## Die Erklärung gibt es nur, solange noch nirgends ein Sieg steht, und nur am ruhigen Start.
+func hint_allowed() -> bool:
+	if save == null or level_index != 0 or (menu != null and menu.visible):
+		return false
+	if judge.state != LandingJudge.State.READY or _pointer != NO_POINTER:
+		return false
+	for i in levels.size():
+		if save.has_won(i):
+			return false
+	return true
+
+
+func _update_hint(delta: float) -> void:
+	if not hint_allowed():
+		_hint_idle = 0.0
+		if hint.playing() and (judge.state != LandingJudge.State.READY or (menu != null and menu.visible)):
+			hint.cancel()
+		return
+	if hint.playing():
+		return
+	_hint_idle += delta
+	if _hint_idle >= _hint_wait:
+		hint.play()
+		_hint_idle = 0.0
+		_hint_wait = HINT_IDLE_DELAY
+
+
+func _process(delta: float) -> void:
+	_update_hint(delta)
 	if _debug:
 		var wc := bottle.water.center_of_mass()
 		var com := bottle.global_transform * BottleShape.DRY_COM

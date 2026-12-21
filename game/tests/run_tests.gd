@@ -50,6 +50,7 @@ func _run() -> void:
 	await test_progress()
 	test_online_scores()
 	test_account()
+	await test_throw_hint()
 	print("%d bestanden, %d fehlgeschlagen" % [passes, failures])
 	# Spiel vor dem Beenden abbauen, damit laufende Klänge sauber gestoppt sind.
 	lab.game.queue_free()
@@ -754,3 +755,33 @@ func test_account() -> void:
 		check("Gast: Hinweis statt Eintragen", m._board_me.text.contains("nur mit Konto"))
 	check("Menü deckt das Spiel ganz ab", m._veil.color.a >= 0.999, str(m._veil.color.a))
 	m._show_main()
+
+
+## Erklär-Animation: nur ohne Siege, nach kurzer Pause, beim Greifen sofort weg.
+func test_throw_hint() -> void:
+	print("Erklär-Hand für neue Spieler")
+	await lab.start(0)
+	var g = lab.game
+	g.save.clear()
+	g.hint.stop()
+	g._hint_idle = 0.0
+	g._hint_wait = g.HINT_FIRST_DELAY
+	for i in 150:
+		await process_frame
+	check("Ohne Siege startet die Erklärung von selbst", g.hint.playing())
+	var grip: Vector2 = g.bottle.global_transform * Vector2(0, 20)
+	g.try_grab(-1, grip)
+	for i in 30:
+		await process_frame
+	check("Greifen blendet sie schnell aus", not g.hint.playing())
+	g.release_pointer()
+	g.new_attempt()
+	g.hint.t = 1.0
+	check("Bahnen und Flasche liegen im Bild", g.hint.fly_point(0.5).y < Levels.START.y and g.hint.bottle_pose()[0].y <= Levels.START.y)
+	g.hint.stop()
+	g.save.record_win(0, 1, 100, 1, false)
+	g._hint_idle = 0.0
+	for i in 150:
+		await process_frame
+	check("Nach dem ersten Sieg kommt sie nicht mehr", not g.hint.playing() and not g.hint_allowed())
+	g.save.clear()

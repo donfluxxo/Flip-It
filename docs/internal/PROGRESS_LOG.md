@@ -166,3 +166,9 @@
 - Ursache 2: iOS zoomt beim Fokus auf ein Eingabefeld unter 16 px Schrift. Godots verstecktes Eingabefeld hat keine Schriftgröße. `head_include` setzt jetzt `font-size: 16px` für `input`/`textarea` und `maximum-scale=1`.
 - Noch nicht live bestätigt: Die echte Fehlermeldung des Servers kennen wir nicht, weil die API aus der Cloud gesperrt ist. Der nächste Test zeigt sie, falls es weiter hakt.
 - Tests: 135 von 135 bestanden.
+
+## 2026-12-21 · Claude Code · Erklär-Hand
+
+- Neu: `ThrowHint` (reine Zeichnung, keine Physik), gesteuert in `game.gd` (`hint_allowed`, `_update_hint`). Bedingung „noch keine Scores“ = kein Sieg in irgendeinem Level/Modus (`SaveData.has_won`).
+- Erkenntnis: Ein `draw`-Signal eines anderen Knotens kann nicht in dessen Canvas zeichnen; die Hand ist deshalb eine innere Klasse. Halbtransparenz per CanvasGroup statt Farb-Alpha, sonst werden überlappende Finger dunkel.
+- Tests: 139 von 139 bestanden (neu: startet ohne Siege, Greifen blendet aus, nach dem ersten Sieg nicht mehr). Einzelbilder per xvfb geprüft.

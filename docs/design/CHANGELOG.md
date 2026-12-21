@@ -19,3 +19,7 @@ Nach Spieltests im Bekanntenkreis (sehr gute Resonanz) wollte donfluxxo drei Än
 ## 2026-12-21 · Freischalten passiert automatisch
 
 donfluxxo: Man soll nicht tippen müssen, das Spiel erkennt die Bedingungen selbst. Sobald das Level davor geschafft ist und die Aura-Schwelle erreicht ist, ist das nächste Level frei; das Ergebnisbanner meldet „Level N freigeschaltet“. [Details](../internal/CLAUDE_VARIANTE.md)
+
+## 2026-12-21 · Erklär-Hand für neue Spieler
+
+Manche Spieltester wussten am Anfang nicht, was zu tun ist. Solange noch in keinem Level ein Sieg steht, greift jetzt eine halbtransparente Hand eine Geisterflasche hinter der echten, zieht sie hoch und wirft sie mit einem Flip; Zug- und Wurfbahn erscheinen gestrichelt, nach der Landung blendet alles aus. Nach 6 s Nichtstun kommt sie wieder, greift man selbst, verschwindet sie sofort. [Details](../internal/CLAUDE_VARIANTE.md)
