@@ -744,7 +744,19 @@ func test_account() -> void:
 	check("Fortschritt löschen behält die Anmeldung", str(sd.get_account("lookup", "")) == "geheim" and sd.aura() == 0)
 	check("Fehlertexte", Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, '{"success": false, "error": "Incorrect username or password."}').error == "Name oder Passwort falsch" \
 		and Account.parse_response(HTTPRequest.RESULT_CANT_CONNECT, 0, "").error == "Keine Verbindung" and Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, '{"success": true}').ok)
+	# Sync-Schutz: Ohne sicher geladenen Online-Stand wird nie hochgeladen (Live-Fehler 2026-12-22).
+	var safe := Account.new(o, sd, Levels.all().size())
+	safe.username = "Fux"
+	check("Vor dem Laden wird nichts hochgeladen", not safe.push())
+	var fail := Account.parse_response(HTTPRequest.RESULT_CANT_CONNECT, 0, "")
+	check("Ladefehler gilt als Fehler", Account.read_player_data(fail).state == "error")
+	check("Kaputte Antwort gilt als Fehler", Account.read_player_data(Account.parse_response(HTTPRequest.RESULT_SUCCESS, 502, "<html>")).state == "error")
+	var as_text := Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, JSON.stringify({"success": true, "player_data": JSON.stringify({"profile": {"aura": 5}})}))
+	check("Spielstand als JSON-Text wird gelesen", Account.read_player_data(as_text).state == "data" and Account.read_player_data(as_text).data.profile.aura == 5)
+	check("Neues Konto ohne Daten ist leer, kein Fehler", Account.read_player_data(Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, '{"success": true, "player_data": {}}')).state == "empty" \
+		and Account.read_player_data(Account.parse_response(HTTPRequest.RESULT_SUCCESS, 200, '{"success": true}')).state == "empty")
 	acc.free()
+	safe.free()
 	o.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	# Menü: Gäste sehen die Liste, können sich aber nicht eintragen.

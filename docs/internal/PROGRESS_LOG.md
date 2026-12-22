@@ -185,3 +185,11 @@
 - Umgesetzt als Griffbahn in drei Phasen mit hängender Flasche (Neigung folgt der Bewegung), danach Wurfparabel mit Rückwärts-Flip. Gestrichelt wird der Weg des Deckels, der durch die Drehung eine Schleife zieht.
 - Das Paper liegt nicht mehr im Repo (am 13.12. mit `Vorbereitung-chatgpt/` aus der Historie entfernt) und war auch nicht in den Projektdateien; die Schleife ist nach Beschreibung gebaut, nicht nach einer Abbildung.
 - Tests: 139 von 139 bestanden.
+
+## 2026-12-22 · Claude Code · Fortschritt ging beim Neu-Anmelden verloren
+
+- Befund (itch.io, iPhone): Nach erneutem Anmelden Aura 0 und Highscore 0, die Bestenliste hatte noch 15600. Der lokale Stand war weg (Ursache auf dem Gerät unklar; Safari kann Website-Daten löschen, ein anderes Gerät oder gelöschte Browserdaten wirken genauso).
+- Fehler im Sync: `pull` hat nach jeder Antwort hochgeladen, auch wenn der Online-Stand nicht gelesen werden konnte (Fehler oder Spielstand als JSON-Text statt Dictionary). Dann überschrieb der leere lokale Stand (`overwrite: true`) den Online-Stand.
+- Fix: `Account.synced` wird erst nach erfolgreichem Laden gesetzt; vorher lädt `push` nichts hoch und Änderungen starten keinen Upload. Ladefehler werden angezeigt und bis zu sechsmal im Abstand von 15 s wiederholt. `read_player_data` unterscheidet „data“, „empty“ (neues Konto) und „error“ und versteht Spielstände als Dictionary oder JSON-Text.
+- Der überschriebene Spielstand von donfluxxos Testkonto ist online vermutlich weg; laut donfluxxo nicht wichtig.
+- Tests: 144 von 144 bestanden.

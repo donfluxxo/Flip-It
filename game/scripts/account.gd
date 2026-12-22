@@ -24,6 +24,14 @@ var _access_token := ""
 var _id_token := ""
 var _push_timer: Timer
 var _after_register := false
+## Erst wenn der Online-Stand sicher geladen und zusammengeführt ist, darf hochgeladen werden.
+## Sonst würde ein leerer lokaler Stand (neues Gerät, gelöschte Browserdaten) den Online-Stand
+## überschreiben. Genau das ist im ersten Live-Test passiert.
+var synced := false
+var _pull_tries := 0
+const PULL_RETRY := 15.0
+const PULL_MAX_TRIES := 6
+var _pull_timer: Timer
 
 
 func _init(online_scores: OnlineScores, save_data: SaveData, levels: int) -> void:
@@ -38,6 +46,11 @@ func _ready() -> void:
 	_push_timer.wait_time = PUSH_DELAY
 	_push_timer.timeout.connect(push)
 	add_child(_push_timer)
+	_pull_timer = Timer.new()
+	_pull_timer.one_shot = true
+	_pull_timer.wait_time = PULL_RETRY
+	_pull_timer.timeout.connect(pull)
+	add_child(_pull_timer)
 	save.changed.connect(_on_save_changed)
 	auto_login()
 
@@ -111,7 +124,8 @@ static func check_input(player_name: String, password: String) -> String:
 static func parse_response(result: int, code: int, body: String) -> Dictionary:
 	if result != HTTPRequest.RESULT_SUCCESS:
 		return {"ok": false, "data": {}, "error": "Keine Verbindung"}
-	var data: Variant = JSON.parse_string(body)
+	var json := JSON.new()
+	var data: Variant = json.data if json.parse(body) == OK else null
 	if typeof(data) != TYPE_DICTIONARY:
 		return {"ok": false, "data": {}, "error": "Server antwortet komisch (%d)" % code}
 	if code != 200 or not data.get("success", false):
@@ -220,6 +234,8 @@ func auto_login() -> void:
 
 func _logged_in(player_name: String) -> void:
 	username = player_name
+	synced = false
+	_pull_tries = 0
 	save.set_account("name", username)
 	message.emit("Angemeldet als %s" % username)
 	pull()
@@ -227,6 +243,8 @@ func _logged_in(player_name: String) -> void:
 
 func logout() -> void:
 	_push_timer.stop()
+	_pull_timer.stop()
+	synced = false
 	username = ""
 	_access_token = ""
 	_id_token = ""
@@ -236,34 +254,70 @@ func logout() -> void:
 	state_changed.emit()
 
 
-## Online-Spielstand holen, mit dem lokalen zusammenführen und das Ergebnis zurückschreiben.
+## Online-Spielstand holen, mit dem lokalen zusammenführen und erst dann das Ergebnis zurückschreiben.
 func pull() -> void:
+	if not logged_in():
+		return
+	_pull_tries += 1
 	_set_busy(true)
-	_send(build_pull(), func(res: Dictionary):
-		_set_busy(false)
-		if res.ok and typeof(res.data.get("player_data")) == TYPE_DICTIONARY:
-			if save.merge(res.data.player_data):
-				message.emit("Fortschritt geladen")
-		# Ein neues Konto hat noch keine Daten; dann wird einfach der lokale Stand hochgeladen.
-		state_changed.emit()
-		push()
-		submit_best(), HTTPClient.METHOD_GET)
+	_send(build_pull(), on_pull, HTTPClient.METHOD_GET)
+
+
+## Antwort auf get_player_data. Öffentlich, damit Tests sie ohne Netz durchspielen können.
+func on_pull(res: Dictionary) -> void:
+	_set_busy(false)
+	if not logged_in():
+		return
+	var outcome := read_player_data(res)
+	if outcome.state == "error":
+		# Nicht hochladen. Später nochmal versuchen; bis dahin bleibt der Online-Stand unangetastet.
+		message.emit("Online-Fortschritt konnte nicht geladen werden (%s). Neuer Versuch gleich." % res.error)
+		if _pull_tries < PULL_MAX_TRIES:
+			_pull_timer.start()
+		return
+	if outcome.state == "data" and save.merge(outcome.data):
+		message.emit("Fortschritt geladen")
+	synced = true
+	state_changed.emit()
+	push()
+
+
+## Was get_player_data geliefert hat: "data" (Spielstand), "empty" (Konto hat noch keinen) oder
+## "error" (Verbindung, Server, unklare Antwort). Spielstände kommen je nach Server als
+## Dictionary oder als JSON-Text.
+static func read_player_data(res: Dictionary) -> Dictionary:
+	if not res.ok:
+		var err := str(res.get("data", {}).get("error", "")).to_lower()
+		if "no player data" in err or "no data" in err:
+			return {"state": "empty", "data": {}}
+		return {"state": "error", "data": {}}
+	var raw: Variant = res.data.get("player_data")
+	if typeof(raw) == TYPE_STRING and str(raw) != "":
+		var json := JSON.new()
+		raw = json.data if json.parse(raw) == OK else 0
+	if typeof(raw) == TYPE_DICTIONARY:
+		return {"state": "data" if not raw.is_empty() else "empty", "data": raw}
+	if raw == null:
+		return {"state": "empty", "data": {}}
+	return {"state": "error", "data": {}}
 
 
 func _on_save_changed() -> void:
-	if logged_in():
+	if logged_in() and synced:
 		_push_timer.start()
 
 
-func push() -> void:
-	if not logged_in():
-		return
+## Lädt den lokalen Stand hoch. Rückgabe: ob gesendet wurde (nur nach erfolgreichem Laden).
+func push() -> bool:
+	if not logged_in() or not synced:
+		return false
 	var now := Time.get_unix_time_from_system()
 	var ts := int(round((now - floorf(now)) * 1000.0))
 	_send(build_push(save.to_dict(), ts), func(res: Dictionary):
 		if not res.ok:
-			message.emit("Online speichern fehlgeschlagen")
+			message.emit("Online speichern fehlgeschlagen (%s)" % res.error)
 		submit_best())
+	return true
 
 
 ## Bester Highscore über alle Modi, mit Modus als Zusatzinfo.
